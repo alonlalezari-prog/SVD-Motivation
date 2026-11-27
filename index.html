@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Low-Rank Matrices, SVD, Eckart–Young & Randomized SVD</title>
+<style>
+  :root {
+    --bg: #141619;
+    --panel: #1d2025;
+    --panel-2: #242830;
+    --border: #2f3540;
+    --header-blue: #9cb6e8;
+    --teal: #3ea39f;
+    --teal-dim: rgba(62, 163, 159, 0.22);
+    --orange: #e8945a;
+    --orange-dim: rgba(232, 148, 90, 0.22);
+    --purple: #a78bfa;
+    --text: #e9edf4;
+    --muted: #98a2b3;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Slide-style Top Banner */
+  .slide-header {
+    background: var(--header-blue);
+    color: #111622;
+    padding: 12px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: 0 3px 16px rgba(0,0,0,0.4);
+  }
+  .slide-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .slide-sub {
+    font-size: 0.85rem;
+    opacity: 0.82;
+    font-weight: 500;
+  }
+  .story-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-play {
+    background: #141619;
+    color: #fff;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 7px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.12s, background 0.15s;
+  }
+  .btn-play:hover { background: #262b33; transform: translateY(-1px); }
+
+  /* Navigation & Domain Controls */
+  .toolbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .tabs, .domains {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    background: var(--panel-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s;
+  }
+  .pill:hover { color: var(--text); border-color: #4a5364; }
+  .pill.active-tab {
+    background: var(--teal-dim);
+    color: #7ee3df;
+    border-color: var(--teal);
+  }
+  .pill.active-domain {
+    background: rgba(156, 182, 232, 0.16);
+    color: var(--header-blue);
+    border-color: var(--header-blue);
+  }
+
+  /* Main Stage */
+  .main-stage {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 310px;
+    gap: 16px;
+    padding: 16px 22px;
+    max-width: 1440px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 1020px) {
+    .main-stage { grid-template-columns: 1fr; }
+  }
+
+  .canvas-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    min-height: 490px;
+  }
+  .canvas-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .stage-badge {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--orange);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .rank-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel-2);
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 0.84rem;
+  }
+  .rank-control input[type="range"] {
+    accent-color: var(--teal);
+    width: 130px;
+    cursor: pointer;
+  }
+  .rank-val {
+    color: #7ee3df;
+    font-weight: 700;
+    min-width: 34px;
+    text-align: right;
+  }
+
+  canvas#vizCanvas {
+    width: 100%;
+    height: 430px;
+    display: block;
+    border-radius: 8px;
+    background: #111317;
+  }
+
+  /* Right Info Box (Inspired by "Questions of this talk") */
+  .side-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .side-header {
+    background: var(--teal);
+    color: #0e1717;
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 0.96rem;
+  }
+  .side-body {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+  }
+  .q-item {
+    padding: 10px 11px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .q-item.active {
+    border-color: var(--teal);
+    background: rgba(62, 163, 159, 0.12);
+  }
+  .q-title {
+    font-size: 0.86rem;
+    color: #d6dde8;
+    margin-bottom: 3px;
+  }
+  .q-ans {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--header-blue);
+  }
+
+  .metrics-box {
+    background: #16191e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    align-items: center;
+  }
+  .metric-label { color: var(--muted); }
+  .metric-val { font-weight: 700; color: var(--text); }
+  .bar-track {
+    width: 100%;
+    height: 7px;
+    background: #272c36;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--header-blue));
+    border-radius: 99px;
+    transition: width 0.25s ease;
+  }
+
+  .insight-box {
+    font-size: 0.83rem;
+    line-height: 1.48;
+    color: #cbd5e1;
+    background: rgba(232, 148, 90, 0.08);
+    border-left: 3px solid var(--orange);
+    padding: 9px 11px;
+    border-radius: 0 7px 7px 0;
+  }
+  .insight-box strong { color: var(--orange); }
+</style>
+</head>
+<body>
+
+<header class="slide-header">
+  <div>
+    <div class="slide-title">Motivation: data is often a (huge) matrix</div>
+    <div class="slide-sub">Observation: Real-world matrices are approximately low rank — a few hidden patterns explain most of the data</div>
+  </div>
+  <div class="story-controls">
+    <button class="btn-play" id="btnPlayStory">⏸ Pause Story</button>
+    <button class="btn-play" id="btnReplayPhase" title="Replay current stage animation">↻ Replay Stage</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="tabs" id="tabBar">
+    <button class="pill active-tab" data-stage="0">1. Find Patterns ⇒ SVD</button>
+    <button class="pill" data-stage="1">2. Best Compression ⇒ Eckart–Young</button>
+    <button class="pill" data-stage="2">3. Fast for Huge Data ⇒ Randomized SVD</button>
+  </div>
+  <div class="domains" id="domainBar">
+    <button class="pill active-domain" data-domain="rec">Recommender (Users × Movies)</button>
+    <button class="pill" data-domain="img">Image (Rows × Cols)</button>
+    <button class="pill" data-domain="txt">Text Mining (Docs × Words)</button>
+    <button class="pill" data-domain="ml">Machine Learning (Samples × Features)</button>
+  </div>
+</div>
+
+<main class="main-stage">
+  <section class="canvas-card">
+    <div class="canvas-top">
+      <div class="stage-badge" id="stageBadge">Question 1: How do we find hidden patterns? → SVD</div>
+      <div class="rank-control">
+        <span>Rank <strong>k</strong>:</span>
+        <input type="range" id="rankSlider" min="1" max="10" value="3" />
+        <span class="rank-val" id="rankLabel">k = 3</span>
+      </div>
+    </div>
+    <canvas id="vizCanvas"></canvas>
+  </section>
+
+  <aside class="side-card">
+    <div class="side-header">Questions of this talk</div>
+    <div class="side-body">
+      <div class="q-item active" data-stage="0">
+        <div class="q-title">1. How do we <em>find</em> these patterns?</div>
+        <div class="q-ans">⇒ SVD (Sum of Rank-1 Layers)</div>
+      </div>
+      <div class="q-item" data-stage="1">
+        <div class="q-title">2. What is the <em>best</em> compression?</div>
+        <div class="q-ans">⇒ Eckart–Young Theorem</div>
+      </div>
+      <div class="q-item" data-stage="2">
+        <div class="q-title">3. How do we do it <em>fast</em> for huge data?</div>
+        <div class="q-ans">⇒ Randomized SVD (Sketching)</div>
+      </div>
+
+      <div class="metrics-box">
+        <div class="metric-row">
+          <span class="metric-label">Energy Explained (‖Aₖ‖² / ‖A‖²)</span>
+          <span class="metric-val" id="energyVal">96.4%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="energyBar" style="width:96%"></div></div>
+
+        <div class="metric-row" style="margin-top:4px;">
+          <span class="metric-label">Approximation Error ‖A − Aₖ‖_F</span>
+          <span class="metric-val" id="errorVal">0.19</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Storage Compression</span>
+          <span class="metric-val" id="compVal">4.1× smaller</span>
+        </div>
+      </div>
+
+      <div class="insight-box" id="insightText">
+        <strong>Low-Rank Intuition:</strong> Even a 20×20 matrix (400 numbers) is driven by just 3 hidden patterns! SVD pulls each rank-1 pattern <em>σᵢ uᵢ vᵢᵀ</em> out cleanly.
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  // ==============================
+  // 1. REAL LINEAR ALGEBRA & SVD
+  // ==============================
+  function zeros(m, n) {
+    return Array.from({ length: m }, () => new Float64Array(n));
+  }
+
+  function cloneMat(A) {
+    return A.map(row => new Float64Array(row));
+  }
+
+  function matMul(A, B) {
+    const m = A.length, k = A[0].length, n = B[0].length;
+    const C = zeros(m, n);
+    for (let i = 0; i < m; i++) {
+      for (let t = 0; t < k; t++) {
+        const a = A[i][t];
+        if (a === 0) continue;
+        for (let j = 0; j < n; j++) C[i][j] += a * B[t][j];
+      }
+    }
+    return C;
+  }
+
+  function transpose(A) {
+    const m = A.length, n = A[0].length;
+    const T = zeros(n, m);
+    for (let i = 0; i < m; i++)
+      for (let j = 0; j < n; j++) T[j][i] = A[i][j];
+    return T;
+  }
+
+  // Exact One-Sided Jacobi SVD for m x n (m >= n)
+  function computeSVD(A) {
+    const m = A.length, n = A[0].length;
+    const W = cloneMat(A);
+    const V = zeros(n, n);
+    for (let i = 0; i < n; i++) V[i][i] = 1;
+
+    for (let sweep = 0; sweep < 18; sweep++) {
+      let converged = true;
+      for (let p = 0; p < n - 1; p++) {
+        for (let q = p + 1; q < n; q++) {
+          let alpha = 0, beta = 0, gamma = 0;
+          for (let i = 0; i < m; i++) {
+            const wp = W[i][p], wq = W[i][q];
+            alpha += wp * wp;
+            beta += wq * wq;
+            gamma += wp * wq;
+          }
+          if (Math.abs(gamma) > 1e-11 * Math.sqrt(alpha * beta + 1e-18)) {
+            converged = false;
+            const zeta = (beta - alpha) / (2 * gamma);
+            const t = (zeta >= 0 ? 1 : -1) / (Math.abs(zeta) + Math.sqrt(1 + zeta * zeta));
+            const c = 1 / Math.sqrt(1 + t * t);
+            const s = c * t;
+
+            for (let i = 0; i < m; i++) {
+              const wp = W[i][p], wq = W[i][q];
+              W[i][p] = c * wp - s * wq;
+              W[i][q] = s * wp + c * wq;
+            }
+            for (let i = 0; i < n; i++) {
+              const vp = V[i][p], vq = V[i][q];
+              V[i][p] = c * vp - s * vq;
+              V[i][q] = s * vp + c * vq;
+            }
+          }
+        }
+      }
+      if (converged) break;
+    }
+
+    const pairs = [];
+    for (let j = 0; j < n; j++) {
+      let norm = 0;
+      for (let i = 0; i < m; i++) norm += W[i][j] * W[i][j];
+      norm = Math.sqrt(norm);
+      const u = new Float64Array(m);
+      const v = new Float64Array(n);
+      for (let i = 0; i < m; i++) u[i] = norm > 1e-12 ? W[i][j] / norm : 0;
+      for (let i = 0; i < n; i++) v[i] = V[i][j];
+      pairs.push({ sigma: norm, u, v });
+    }
+    pairs.sort((a, b) => b.sigma - a.sigma);
+    return pairs;
+  }
+
+  // Modified Gram-Schmidt QR for Y (m x l) -> Q (m x l)
+  function thinQR(Y) {
+    const m = Y.length, l = Y[0].length;
+    const Q = cloneMat(Y);
+    for (let j = 0; j < l; j++) {
+      for (let k = 0; k < j; k++) {
+        let dot = 0;
+        for (let i = 0; i < m; i++) dot += Q[i][k] * Q[i][j];
+        for (let i = 0; i < m; i++) Q[i][j] -= dot * Q[i][k];
+      }
+      let norm = 0;
+      for (let i = 0; i < m; i++) norm += Q[i][j] * Q[i][j];
+      norm = Math.sqrt(norm) || 1;
+      for (let i = 0; i < m; i++) Q[i][j] /= norm;
+    }
+    return Q;
+  }
+
+  function rank1Layer(pair) {
+    const m = pair.u.length, n = pair.v.length;
+    const L = zeros(m, n);
+    for (let i = 0; i < m; i++)
+      for (let j = 0; j < n; j++)
+        L[i][j] = pair.sigma * pair.u[i] * pair.v[j];
+    return L;
+  }
+
+  function reconstructTopK(svd, k) {
+    const m = svd[0].u.length, n = svd[0].v.length;
+    const R = zeros(m, n);
+    const limit = Math.min(k, svd.length);
+    for (let t = 0; t < limit; t++) {
+      const s = svd[t].sigma, u = svd[t].u, v = svd[t].v;
+      for (let i = 0; i < m; i++)
+        for (let j = 0; j < n; j++)
+          R[i][j] += s * u[i] * v[j];
+    }
+    return R;
+  }
+
+  function frobNorm(A) {
+    let s = 0;
+    for (let i = 0; i < A.length; i++)
+      for (let j = 0; j < A[0].length; j++) s += A[i][j] * A[i][j];
+    return Math.sqrt(s);
+  }
+
+  function subMat(A, B) {
+    return A.map((row, i) => row.map((val, j) => val - B[i][j]));
+  }
+
+  // Deterministic PRNG for clean repeatable matrices
+  function makeRNG(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function gaussian(rng) {
+    const u1 = Math.max(1e-7, rng()), u2 = rng();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  }
+
+  // ==============================
+  // 2. DOMAIN DATA GENERATORS
+  // ==============================
+  const N = 18; // 18x18 crisp matrix
+  const DOMAINS = {
+    rec: {
+      name: "Recommender Systems",
+      rowLabel: "Users",
+      colLabel: "Movies",
+      patternNames: ["Sci-Fi / Action", "Rom-Com / Drama", "Indie / Classics"],
+      build: () => {
+        const rng = makeRNG(42);
+        const A = zeros(N, N);
+        // 3 user-movie taste clusters + mild noise
+        for (let i = 0; i < N; i++) {
+          for (let j = 0; j < N; j++) {
+            const u1 = i < 6 ? 1.0 : (i < 12 ? -0.35 : -0.6);
+            const v1 = j < 6 ? 1.0 : (j < 12 ? -0.3 : -0.5);
+            const u2 = (i >= 6 && i < 12) ? 1.0 : -0.4;
+            const v2 = (j >= 6 && j < 12) ? 1.0 : -0.35;
+            const u3 = i >= 12 ? 1.05 : -0.25;
+            const v3 = j >= 12 ? 1.05 : -0.25;
+            A[i][j] = 1.15 * u1 * v1 + 0.9 * u2 * v2 + 0.72 * u3 * v3 + 0.13 * gaussian(rng);
+          }
+        }
+        return A;
+      }
+    },
+    img: {
+      name: "Images",
+      rowLabel: "Pixel Rows",
+      colLabel: "Pixel Cols",
+      patternNames: ["Global Gradient", "Cross Frame", "Center Block"],
+      build: () => {
+        const rng = makeRNG(108);
+        const A = zeros(N, N);
+        for (let i = 0; i < N; i++) {
+          for (let j = 0; j < N; j++) {
+            const y = (i / (N - 1)) * 2 - 1;
+            const x = (j / (N - 1)) * 2 - 1;
+            const box = (Math.abs(x) < 0.45 && Math.abs(y) < 0.45) ? 1.1 : -0.2;
+            const cross = (Math.abs(x) < 0.2 ? 0.8 : 0) + (Math.abs(y) < 0.2 ? 0.8 : 0) - 0.5;
+            const grad = 0.7 * Math.cos(x * 1.4) * Math.cos(y * 1.4);
+            A[i][j] = grad + 0.75 * box + 0.45 * cross + 0.08 * gaussian(rng);
+          }
+        }
+        return A;
+      }
+    },
+    txt: {
+      name: "Text Mining",
+      rowLabel: "Documents",
+      colLabel: "Words",
+      patternNames: ["Topic: AI / Data", "Topic: Finance", "Topic: Sports"],
+      build: () => {
+        const rng = makeRNG(314);
+        const A = zeros(N, N);
+        for (let i = 0; i < N; i++) {
+          for (let j = 0; j < N; j++) {
+            const t1 = Math.exp(-Math.pow((i - 3) / 3.2, 2)) * Math.exp(-Math.pow((j - 3) / 3.2, 2));
+            const t2 = Math.exp(-Math.pow((i - 9) / 3.2, 2)) * Math.exp(-Math.pow((j - 9) / 3.2, 2));
+            const t3 = Math.exp(-Math.pow((i - 14.5) / 3.0, 2)) * Math.exp(-Math.pow((j - 14.5) / 3.0, 2));
+            A[i][j] = 2.1 * t1 + 1.75 * t2 + 1.45 * t3 - 0.35 + 0.1 * gaussian(rng);
+          }
+        }
+        return A;
+      }
+    },
+    ml: {
+      name: "Machine Learning",
+      rowLabel: "Samples",
+      colLabel: "Features",
+      patternNames: ["Latent Factor 1", "Latent Factor 2", "Latent Factor 3"],
+      build: () => {
+        const rng = makeRNG(777);
+        const A = zeros(N, N);
+        const u1 = Array.from({ length: N }, (_, i) => Math.sin(i * 0.35));
+        const v1 = Array.from({ length: N }, (_, j) => Math.cos(j * 0.38));
+        const u2 = Array.from({ length: N }, (_, i) => Math.cos(i * 0.55));
+        const v2 = Array.from({ length: N }, (_, j) => Math.sin(j * 0.5));
+        const u3 = Array.from({ length: N }, (_, i) => (i % 6 < 3 ? 0.7 : -0.7));
+        const v3 = Array.from({ length: N }, (_, j) => (j % 8 < 4 ? 0.65 : -0.65));
+        for (let i = 0; i < N; i++) {
+          for (let j = 0; j < N; j++) {
+            A[i][j] = 1.6 * u1[i] * v1[j] + 1.15 * u2[i] * v2[j] + 0.75 * u3[i] * v3[j] + 0.11 * gaussian(rng);
+          }
+        }
+        return A;
+      }
+    }
+  };
+
+  // ==============================
+  // 3. STATE & PRECOMPUTATION
+  // ==============================
+  let state = {
+    domainKey: "rec",
+    stage: 0, // 0: SVD, 1: Eckart-Young, 2: Randomized SVD
+    k: 3,
+    playingStory: true,
+    stageElapsed: 0,
+    lastTime: performance.now(),
+    A: null,
+    svd: null,
+    totalEnergy: 1,
+    rand: null // randomized SVD artifacts
+  };
+
+  function computeRandomizedSVD(A, svdTrue, k) {
+    const rng = makeRNG(999 + k * 17);
+    const l = Math.min(N, k + 2); // oversampling p=2
+    const Omega = zeros(N, l);
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j < l; j++) Omega[i][j] = gaussian(rng);
+
+    const Y = matMul(A, Omega);        // m x l
+    const Q = thinQR(Y);               // m x l
+    const Qt = transpose(Q);           // l x m
+    const B = matMul(Qt, A);           // l x n
+    const Bt = transpose(B);           // n x l
+    const svdB = computeSVD(Bt);       // Bt = V_b * S * U_b^T
+    // Reconstruct rank-k from Q and B
+    const AkRand = zeros(N, N);
+    for (let t = 0; t < Math.min(k, svdB.length); t++) {
+      // u_approx = Q * v_b (since B^T = V_b S U_b^T => B = U_b S V_b^T)
+      const uB = svdB[t].v; // length l
+      const vB = svdB[t].u; // length n
+      const sig = svdB[t].sigma;
+      const uApprox = new Float64Array(N);
+      for (let i = 0; i < N; i++) {
+        let sum = 0;
+        for (let r = 0; r < l; r++) sum += Q[i][r] * uB[r];
+        uApprox[i] = sum;
+      }
+      for (let i = 0; i < N; i++)
+        for (let j = 0; j < N; j++)
+          AkRand[i][j] += sig * uApprox[i] * vB[j];
+    }
+    return { Omega, Y, Q, B, AkRand, l };
+  }
+
+  function rebuildData() {
+    state.A = DOMAINS[state.domainKey].build();
+    state.svd = computeSVD(state.A);
+    state.totalEnergy = state.svd.reduce((acc, p) => acc + p.sigma * p.sigma, 0);
+    state.rand = computeRandomizedSVD(state.A, state.svd, state.k);
+    updateUI();
+  }
+
+  // ==============================
+  // 4. COLORMAP & DRAWING HELPERS
+  // ==============================
+  const canvas = document.getElementById("vizCanvas");
+  const ctx = canvas.getContext("2d");
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  // Diverging Teal-Dark-Orange colormap (clean & colorblind-friendly)
+  function valToColor(v, maxAbs = 1.6) {
+    const t = Math.max(-1, Math.min(1, v / maxAbs));
+    if (t >= 0) {
+      // Dark (#1b212b) -> Orange/Gold (#f29b50 -> #ffd180)
+      const r = Math.round(27 + t * (245 - 27));
+      const g = Math.round(33 + t * (162 - 33));
+      const b = Math.round(43 + t * (82 - 43));
+      return `rgb(${r},${g},${b})`;
+    } else {
+      const a = -t;
+      // Dark (#1b212b) -> Teal/Cyan (#38b2ac -> #6ee7e0)
+      const r = Math.round(27 + a * (52 - 27));
+      const g = Math.round(33 + a * (198 - 33));
+      const b = Math.round(43 + a * (212 - 43));
+      return `rgb(${r},${g},${b})`;
+    }
+  }
+
+  function drawMatrix(M, x, y, w, h, title, subtitle = "", options = {}) {
+    const rows = M.length, cols = M[0].length;
+    const cw = w / cols, ch = h / rows;
+    const maxAbs = options.maxAbs || 1.6;
+    const revealCols = options.revealCols ?? cols;
+    const highlightRow = options.highlightRow ?? -1;
+
+    ctx.save();
+    // Frame
+    ctx.fillStyle = "#191d24";
+    ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    ctx.strokeStyle = options.borderColor || "#353d4b";
+    ctx.lineWidth = options.borderWidth || 1.5;
+    ctx.strokeRect(x - 3, y - 3, w + 6, h + 6);
+
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < cols; j++) {
+        if (j >= revealCols) continue;
+        ctx.fillStyle = valToColor(M[i][j], maxAbs);
+        ctx.fillRect(x + j * cw, y + i * ch, Math.ceil(cw) + 0.3, Math.ceil(ch) + 0.3);
+      }
+    }
+
+    if (highlightRow >= 0 && highlightRow < rows) {
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y + highlightRow * ch, w, ch);
+    }
+
+    // Labels
+    ctx.fillStyle = "#e6ecf5";
+    ctx.font = "700 12px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(title, x + w / 2, y - 10);
+
+    if (subtitle) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 11px -apple-system, sans-serif";
+      ctx.fillText(subtitle, x + w / 2, y + h + 16);
+    }
+    ctx.restore();
+  }
+
+  function drawVector(vec, x, y, w, h, vertical = true, maxAbs = 0.55) {
+    const len = vec.length;
+    ctx.save();
+    ctx.strokeStyle = "#3b4352";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+    for (let i = 0; i < len; i++) {
+      ctx.fillStyle = valToColor(vec[i], maxAbs);
+      if (vertical) {
+        const ch = h / len;
+        ctx.fillRect(x, y + i * ch, w, Math.ceil(ch));
+      } else {
+        const cw = w / len;
+        ctx.fillRect(x + i * cw, y, Math.ceil(cw), h);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawArrow(x1, y1, x2, y2, color = "#64748b", label = "") {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 8 * Math.cos(angle - 0.4), y2 - 8 * Math.sin(angle - 0.4));
+    ctx.lineTo(x2 - 8 * Math.cos(angle + 0.4), y2 - 8 * Math.sin(angle + 0.4));
+    ctx.closePath();
+    ctx.fill();
+
+    if (label) {
+      ctx.font = "700 12px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(label, (x1 + x2) / 2, (y1 + y2) / 2 - 8);
+    }
+    ctx.restore();
+  }
+
+  // ==============================
+  // 5. STAGE RENDERERS
+  // ==============================
+  function renderStage0(W, H, t) {
+    // Stage 1: A ≈ σ1 u1 v1^T + σ2 u2 v2^T + ... (Finding hidden patterns via SVD)
+    const dom = DOMAINS[state.domainKey];
+    const k = state.k;
+    const Ak = reconstructTopK(state.svd, k);
+    const Res = subMat(state.A, Ak);
+
+    // Cycle animation progress across patterns
+    const pulse = (Math.sin(t * 2.4) + 1) * 0.5;
+    const size = Math.min(168, W * 0.175, H * 0.42);
+    const topY = 58;
+
+    // 1. Original Matrix A
+    const ax = 28;
+    drawMatrix(state.A, ax, topY, size, size, `Data Matrix A (${N}×${N})`, `${dom.rowLabel} × ${dom.colLabel}`);
+
+    // Equals / Approx symbol
+    ctx.fillStyle = "#9cb6e8";
+    ctx.font = "700 24px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("≈", ax + size + 22, topY + size / 2 + 8);
+
+    // 2. Top Rank-1 Outer Product Patterns (up to 3 shown individually + "+ ..."), animated reveal
+    const shown = Math.min(k, 3);
+    const startX = ax + size + 46;
+    const cardW = Math.min(126, (W - startX - size - 85) / Math.max(1, shown));
+    const matS = Math.min(84, cardW - 22);
+
+    const activeIdx = Math.floor((t * 0.55) % shown);
+
+    for (let idx = 0; idx < shown; idx++) {
+      const pair = state.svd[idx];
+      const L = rank1Layer(pair);
+      const cx = startX + idx * (cardW + 14);
+      const isFocus = idx === activeIdx;
+
+      // Outer product visual: u_i (left bar) * v_i^T (top bar) -> Rank-1 Matrix
+      const ly = topY + 26;
+      const lx = cx + 20;
+
+      // Card glow
+      ctx.save();
+      ctx.fillStyle = isFocus ? "rgba(62, 163, 159, 0.10)" : "rgba(255,255,255,0.025)";
+      ctx.strokeStyle = isFocus ? `rgba(62, 163, 159, ${0.45 + 0.4 * pulse})` : "#2c3340";
+      ctx.lineWidth = isFocus ? 1.8 : 1;
+      ctx.beginPath();
+      ctx.roundRect(cx - 4, topY - 12, cardW + 4, size + 26, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // u_i and v_i^T bars
+      drawVector(pair.u, lx - 14, ly, 9, matS, true, 0.48);
+      drawVector(pair.v, lx, ly - 14, matS, 9, false, 0.48);
+      drawMatrix(L, lx, ly, matS, matS, "", "", { borderColor: isFocus ? "#3ea39f" : "#353d4b" });
+
+      ctx.fillStyle = isFocus ? "#7ee3df" : "#cbd5e1";
+      ctx.font = "700 11.5px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`Pattern ${idx + 1} (σ=${pair.sigma.toFixed(1)})`, cx + cardW / 2 - 2, topY + matS + 44);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 10.5px -apple-system, sans-serif";
+      const pname = dom.patternNames[idx] || `Rank-1 Layer ${idx + 1}`;
+      ctx.fillText(pname, cx + cardW / 2 - 2, topY + matS + 59);
+
+      if (idx < shown - 1) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "700 18px -apple-system, sans-serif";
+        ctx.fillText("+", cx + cardW + 5, ly + matS / 2 + 5);
+      }
+    }
+
+    if (k > 3) {
+      ctx.fillStyle = "#e8945a";
+      ctx.font = "700 13px -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`+ ${k - 3} more`, startX + shown * (cardW + 14) - 6, topY + size / 2 + 5);
+    }
+
+    // 3. Reconstructed A_k on right
+    const rx = W - size - 26;
+    drawArrow(rx - 36, topY + size / 2, rx - 8, topY + size / 2, "#3ea39f", "Sum");
+    drawMatrix(Ak, rx, topY, size, size, `Rank-${k} Approx Aₖ`, "Low-rank reconstruction", { borderColor: "#3ea39f", borderWidth: 2 });
+
+    // Bottom Strip: Residual Noise + Explanation Banner
+    const botY = topY + size + 50;
+    const smallS = Math.min(92, H - botY - 26);
+    if (smallS > 48) {
+      drawMatrix(Res, ax + size / 2 - smallS / 2, botY, smallS, smallS, `Leftover Noise (A − Aₖ)`, `Frobenius error = ${frobNorm(Res).toFixed(2)}`, { maxAbs: 1.6 });
+
+      // Animated Outer-product explanation panel
+      const infoX = ax + size + 46;
+      const infoW = W - infoX - 26;
+      ctx.save();
+      ctx.fillStyle = "#181c22";
+      ctx.strokeStyle = "#2d3442";
+      ctx.beginPath();
+      ctx.roundRect(infoX, botY - 12, infoW, smallS + 28, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#e8945a";
+      ctx.font = "700 13px -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("How SVD Finds Hidden Patterns:", infoX + 16, botY + 12);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 12.5px -apple-system, sans-serif";
+      ctx.fillText(`• Each Rank-1 layer multiplies a column profile uᵢ (${dom.rowLabel}) by a row profile vᵢᵀ (${dom.colLabel}).`, infoX + 16, botY + 35);
+      ctx.fillText(`• The top ${k} singular values capture ${(100 * state.svd.slice(0, k).reduce((a, p) => a + p.sigma * p.sigma, 0) / state.totalEnergy).toFixed(1)}% of all information in A.`, infoX + 16, botY + 56);
+      ctx.fillText(`• Everything else (left) looks like small random noise — proving A is approximately low rank!`, infoX + 16, botY + 77);
+      ctx.restore();
+    }
+  }
+
+  function renderStage1(W, H, t) {
+    // Stage 2: Eckart–Young Theorem (Best Compression + Singular Value Spectrum)
+    const k = state.k;
+    const Ak = reconstructTopK(state.svd, k);
+    const Res = subMat(state.A, Ak);
+    const errSVD = frobNorm(Res);
+
+    // Build a naive rank-k baseline (e.g., keeping just top-k raw columns/rows projection) to prove Eckart-Young wins
+    const size = Math.min(156, W * 0.20, H * 0.39);
+    const topY = 52;
+    const gap = 28;
+    const totalW = size * 3 + gap * 2;
+    const x0 = (W - totalW) / 2;
+
+    drawMatrix(state.A, x0, topY, size, size, "Original Matrix A", `${N * N} numbers stored`);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 20px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("→", x0 + size + gap / 2, topY + size / 2 + 6);
+
+    drawMatrix(Ak, x0 + size + gap, topY, size, size, `Best Rank-${k} (Aₖ)`, `${k * (2 * N + 1)} numbers (${((N * N) / (k * (2 * N + 1))).toFixed(1)}× smaller)`, { borderColor: "#3ea39f", borderWidth: 2 });
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("−", x0 + size * 2 + gap * 1.5, topY + size / 2 + 6);
+
+    drawMatrix(Res, x0 + (size + gap) * 2, topY, size, size, `Minimum Error (A − Aₖ)`, `‖A − Aₖ‖_F = ${errSVD.toFixed(2)}`);
+
+    // Bottom: Singular Value Spectrum Bar Chart
+    const chartX = 48;
+    const chartY = topY + size + 54;
+    const chartW = W - 96;
+    const chartH = H - chartY - 36;
+
+    ctx.save();
+    ctx.fillStyle = "#171b21";
+    ctx.strokeStyle = "#2d3442";
+    ctx.beginPath();
+    ctx.roundRect(chartX - 16, chartY - 22, chartW + 32, chartH + 46, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e6ecf5";
+    ctx.font = "700 12.5px -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Singular Value Spectrum (σ₁ ≥ σ₂ ≥ … ≥ σₙ)  —  Eckart–Young keeps the largest k!", chartX, chartY - 4);
+
+    const maxSig = state.svd[0].sigma || 1;
+    const nBars = Math.min(14, state.svd.length);
+    const barSlot = chartW / nBars;
+    const barW = Math.min(36, barSlot * 0.65);
+
+    for (let i = 0; i < nBars; i++) {
+      const sig = state.svd[i].sigma;
+      const bh = Math.max(3, (sig / maxSig) * (chartH - 18));
+      const bx = chartX + i * barSlot + (barSlot - barW) / 2;
+      const by = chartY + chartH - bh - 4;
+      const kept = i < k;
+
+      ctx.fillStyle = kept ? (i === k - 1 ? "#e8945a" : "#3ea39f") : "#323947";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, barW, bh, [4, 4, 0, 0]);
+      ctx.fill();
+
+      ctx.fillStyle = kept ? "#e2e8f0" : "#64748b";
+      ctx.font = "600 10.5px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`σ${i + 1}`, bx + barW / 2, chartY + chartH + 11);
+
+      if (bh > 16 || kept) {
+        ctx.fillStyle = kept ? "#ffffff" : "#64748b";
+        ctx.fillText(sig.toFixed(1), bx + barW / 2, by - 4);
+      }
+    }
+
+    // Cutoff divider line
+    const cutX = chartX + k * barSlot;
+    ctx.strokeStyle = "#e8945a";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cutX, chartY + 8);
+    ctx.lineTo(cutX, chartY + chartH + 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#e8945a";
+    ctx.font = "700 11px -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`← Kept (Signal) | Discarded (Noise) →`, Math.min(cutX + 6, chartX + chartW - 210), chartY + 20);
+    ctx.restore();
+  }
+
+  function renderStage2(W, H, t) {
+    // Stage 3: Randomized SVD (Fast for Huge Data)
+    const k = state.k;
+    const rand = state.rand;
+    const l = rand.l;
+    const phase = (t * 0.45) % 4; // 0..4 animated pipeline step
+
+    const topY = 54;
+    const sq = Math.min(130, W * 0.145, H * 0.34);
+    const thinW = Math.max(24, (sq * l) / N);
+
+    // Step 1: A (m x n) * Omega (n x l) = Y (m x l)
+    const xA = 24;
+    const scanRow = phase < 1.3 ? Math.floor((phase / 1.3) * N) : -1;
+    drawMatrix(state.A, xA, topY, sq, sq, "Huge Matrix A", `${N}×${N}`, { highlightRow: scanRow });
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 18px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("×", xA + sq + 14, topY + sq / 2 + 6);
+
+    const xOm = xA + sq + 28;
+    drawMatrix(rand.Omega, xOm, topY, thinW, sq, "Random Ω", `${N}×${l}`, { borderColor: "#a78bfa", maxAbs: 2.0 });
+
+    // Animated projection beams during phase < 1.3
+    if (phase < 1.3) {
+      const p = phase / 1.3;
+      const ry = topY + p * sq;
+      ctx.save();
+      ctx.strokeStyle = "rgba(167, 139, 250, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xA + sq, ry);
+      ctx.lineTo(xOm + thinW + 30, ry);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawArrow(xOm + thinW + 8, topY + sq / 2, xOm + thinW + 36, topY + sq / 2, "#a78bfa", "");
+
+    // Step 2: Sketch Y -> Q
+    const xQ = xOm + thinW + 44;
+    const revealQ = phase >= 1.0 ? l : Math.ceil(phase * l);
+    drawMatrix(rand.Q, xQ, topY, thinW, sq, "Basis Q", `QR(AΩ)`, { borderColor: "#3ea39f", maxAbs: 0.5, revealCols: revealQ });
+
+    drawArrow(xQ + thinW + 8, topY + sq / 2, xQ + thinW + 42, topY + sq / 2, "#3ea39f", "QᵀA");
+
+    // Step 3: Tiny B = Q^T A (l x n)
+    const xB = xQ + thinW + 50;
+    const by = topY + (sq - thinW) / 2;
+    drawMatrix(rand.B, xB, by, sq, thinW, "Tiny Matrix B", `${l}×${N} (Fast SVD!)`, { borderColor: "#e8945a", maxAbs: 2.2 });
+
+    // Step 4: Reconstructed A_hat
+    const xOut = W - sq - 24;
+    drawArrow(xB + sq + 10, topY + sq / 2, xOut - 10, topY + sq / 2, "#e8945a", "Lift");
+    drawMatrix(rand.AkRand, xOut, topY, sq, sq, `Randomized Âₖ`, `Err = ${frobNorm(subMat(state.A, rand.AkRand)).toFixed(2)}`, { borderColor: "#3ea39f", borderWidth: 2 });
+
+    // Bottom: Speed & Complexity Comparison Panel
+    const boxY = topY + sq + 48;
+    const boxH = H - boxY - 22;
+    const boxW = W - 48;
+    ctx.save();
+    ctx.fillStyle = "#171b21";
+    ctx.strokeStyle = "#2d3442";
+    ctx.beginPath();
+    ctx.roundRect(24, boxY, boxW, boxH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#9cb6e8";
+    ctx.font = "700 13px -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Why Randomized SVD Wins on Huge Matrices (e.g. 100,000 × 100,000):", 42, boxY + 26);
+
+    // Animated race bars comparing Classic SVD vs Randomized SVD for a huge matrix (N_big = 10,000)
+    const barX = 42;
+    const barMaxW = boxW - 220;
+    const classicCost = 1.0;
+    const randCost = Math.max(0.06, (k + 2) / 60); // dramatic huge-matrix speedup
+    const animProg = Math.min(1, ((t * 0.45) % 4) / 2.2);
+
+    // Classic bar
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 12px -apple-system, sans-serif";
+    ctx.fillText("Classic Exact SVD   O(m n²)", barX, boxY + 56);
+    ctx.fillStyle = "#262b35";
+    ctx.fillRect(barX, boxY + 64, barMaxW, 18);
+    ctx.fillStyle = "#e8945a";
+    ctx.fillRect(barX, boxY + 64, barMaxW * animProg, 18);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("Slow (touches whole matrix repeatedly)", barX + barMaxW + 12, boxY + 77);
+
+    // Randomized bar
+    ctx.fillStyle = "#7ee3df";
+    ctx.font = "700 12px -apple-system, sans-serif";
+    ctx.fillText(`Randomized SVD    O(m n k)  [k=${k}]`, barX, boxY + 106);
+    ctx.fillStyle = "#262b35";
+    ctx.fillRect(barX, boxY + 114, barMaxW, 18);
+    ctx.fillStyle = "#3ea39f";
+    ctx.fillRect(barX, boxY + 114, barMaxW * randCost * Math.min(1, animProg * 3), 18);
+    ctx.fillStyle = "#7ee3df";
+    ctx.fillText(`~${Math.round(1 / randCost)}× Faster with almost identical accuracy!`, barX + barMaxW + 12, boxY + 127);
+
+    // Current stage pipeline callout
+    const stepLabels = [
+      "Step 1: Multiply huge A by a skinny random Gaussian matrix Ω to mix columns into a small sketch Y = AΩ.",
+      "Step 2: Orthonormalize Y → Q. Now Q captures the hidden column patterns of A!",
+      "Step 3: Project A into tiny space B = QᵀA, and run SVD only on the tiny matrix B!",
+      "Step 4: Lift back U = Q U_B — almost exact Eckart–Young quality at a fraction of the cost!"
+    ];
+    const sIdx = Math.min(3, Math.floor(phase));
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "500 12px -apple-system, sans-serif";
+    ctx.fillText(stepLabels[sIdx], barX, boxY + boxH - 14);
+    ctx.restore();
+  }
+
+  // ==============================
+  // 6. UI SYNC & STORY LOOP
+  // ==============================
+  const stageBadges = [
+    "Question 1: How do we find hidden patterns? → SVD",
+    "Question 2: What is the best compression? → Eckart–Young",
+    "Question 3: How do we do it fast for huge data? → Randomized SVD"
+  ];
+
+  function updateUI() {
+    const k = state.k;
+    document.getElementById("rankSlider").value = k;
+    document.getElementById("rankLabel").textContent = `k = ${k}`;
+    document.getElementById("stageBadge").textContent = stageBadges[state.stage];
+
+    document.querySelectorAll("#tabBar .pill").forEach(btn => {
+      btn.classList.toggle("active-tab", Number(btn.dataset.stage) === state.stage);
+    });
+    document.querySelectorAll(".q-item").forEach(item => {
+      item.classList.toggle("active", Number(item.dataset.stage) === state.stage);
+    });
+    document.querySelectorAll("#domainBar .pill").forEach(btn => {
+      btn.classList.toggle("active-domain", btn.dataset.domain === state.domainKey);
+    });
+
+    const keptEnergy = state.svd.slice(0, k).reduce((acc, p) => acc + p.sigma * p.sigma, 0);
+    const pct = Math.min(100, (keptEnergy / state.totalEnergy) * 100);
+    const Ak = reconstructTopK(state.svd, k);
+    const err = frobNorm(subMat(state.A, Ak));
+    const compRatio = (N * N) / (k * (2 * N + 1));
+
+    document.getElementById("energyVal").textContent = `${pct.toFixed(1)}%`;
+    document.getElementById("energyBar").style.width = `${pct}%`;
+    document.getElementById("errorVal").textContent = err.toFixed(2);
+    document.getElementById("compVal").textContent = compRatio >= 1
+      ? `${compRatio.toFixed(1)}× smaller`
+      : `${(1 / compRatio).toFixed(1)}× larger`;
+
+    const dom = DOMAINS[state.domainKey];
+    const insights = [
+      `<strong>SVD (${dom.name}):</strong> The ${N}×${N} matrix breaks into ranked outer-product patterns <em>σᵢ uᵢ vᵢᵀ</em>. Just <strong>k = ${k}</strong> patterns explain <strong>${pct.toFixed(1)}%</strong> of the matrix!`,
+      `<strong>Eckart–Young Theorem:</strong> Truncating SVD to the top <strong>k = ${k}</strong> singular values is mathematically proven to be the <em>best possible</em> rank-${k} approximation in Frobenius and spectral error!`,
+      `<strong>Randomized SVD:</strong> By sketching <em>Y = AΩ</em> with ${state.rand.l} random vectors, we shrink an ${N}×${N} problem down to ${state.rand.l}×${N} and still capture nearly identical patterns!`
+    ];
+    document.getElementById("insightText").innerHTML = insights[state.stage];
+  }
+
+  function setStage(newStage) {
+    state.stage = newStage;
+    state.stageElapsed = 0;
+    updateUI();
+  }
+
+  // Event listeners
+  document.getElementById("tabBar").addEventListener("click", e => {
+    const btn = e.target.closest("[data-stage]");
+    if (btn) setStage(Number(btn.dataset.stage));
+  });
+  document.querySelectorAll(".q-item").forEach(item => {
+    item.addEventListener("click", () => setStage(Number(item.dataset.stage)));
+  });
+  document.getElementById("domainBar").addEventListener("click", e => {
+    const btn = e.target.closest("[data-domain]");
+    if (btn) {
+      state.domainKey = btn.dataset.domain;
+      rebuildData();
+    }
+  });
+  document.getElementById("rankSlider").addEventListener("input", e => {
+    state.k = Number(e.target.value);
+    state.rand = computeRandomizedSVD(state.A, state.svd, state.k);
+    updateUI();
+  });
+  document.getElementById("btnPlayStory").addEventListener("click", e => {
+    state.playingStory = !state.playingStory;
+    e.currentTarget.textContent = state.playingStory ? "⏸ Pause Story" : "▶ Play Story";
+  });
+  document.getElementById("btnReplayPhase").addEventListener("click", () => {
+    state.stageElapsed = 0;
+  });
+
+  // Main Animation Loop
+  function tick(now) {
+    const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+    state.lastTime = now;
+    state.stageElapsed += dt;
+
+    if (state.playingStory && state.stageElapsed > 9.5) {
+      state.stage = (state.stage + 1) % 3;
+      state.stageElapsed = 0;
+      updateUI();
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const W = rect.width, H = rect.height;
+    ctx.clearRect(0, 0, W, H);
+
+    if (state.stage === 0) renderStage0(W, H, state.stageElapsed);
+    else if (state.stage === 1) renderStage1(W, H, state.stageElapsed);
+    else renderStage2(W, H, state.stageElapsed);
+
+    requestAnimationFrame(tick);
+  }
+
+  rebuildData();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
