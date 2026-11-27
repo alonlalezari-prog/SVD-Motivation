@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVD Proofs — Hidden Axes</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --grid: rgba(56, 189, 248, 0.06);
+      --card: rgba(13, 21, 38, 0.85);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --v-color: #38bdf8;     /* Cyan for v_i */
+      --sigma-color: #fbbf24; /* Gold for sigma_i */
+      --u-color: #f472b6;     /* Magenta for u_i */
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 48px 48px;
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.5rem;
+    }
+
+    .slide {
+      width: 100%;
+      max-width: 1120px;
+    }
+
+    /* Top Header & Hero Equation */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .title-group h1 {
+      font-size: 1.45rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+    }
+
+    .title-group p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    button {
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+
+    button.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .hero-pill {
+      margin: 0 auto 2rem;
+      width: fit-content;
+      padding: 0.9rem 2rem;
+      background: rgba(10, 16, 30, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      font-size: 1.45rem;
+      text-align: center;
+    }
+
+    /* Two-column Proof Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.75rem;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+
+    .card-badge {
+      display: inline-block;
+      width: fit-content;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--v-color);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .card.sigma-card .card-badge {
+      background: rgba(251, 191, 36, 0.1);
+      color: var(--sigma-color);
+      border-color: rgba(251, 191, 36, 0.25);
+    }
+
+    .card h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #f8fafc;
+      margin-top: -0.4rem;
+    }
+
+    /* Step Blocks */
+    .step {
+      padding: 0.85rem 1rem;
+      background: rgba(5, 10, 20, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: 12px;
+      transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.2s ease;
+    }
+
+    .step.hidden-step {
+      opacity: 0.12;
+      transform: translateY(4px);
+      pointer-events: none;
+    }
+
+    .step-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .conclusion {
+      margin-top: auto;
+      padding: 0.9rem 1.1rem;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(244, 114, 182, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .sigma-card .conclusion {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.1), rgba(244, 114, 182, 0.08));
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    /* Clean Math Typography */
+    .math {
+      font-family: "Cambria Math", "Latin Modern Math", "Times New Roman", Georgia, serif;
+      font-size: 1.15rem;
+      line-height: 1.65;
+      color: #f1f5f9;
+      letter-spacing: 0.01em;
+    }
+
+    .math-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .v { color: var(--v-color); font-weight: 700; font-style: normal; }
+    .s { color: var(--sigma-color); font-weight: 600; }
+    .u { color: var(--u-color); font-weight: 700; font-style: normal; }
+    .it { font-style: italic; }
+
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.25rem;
+      font-size: 0.92em;
+    }
+    .frac .num {
+      border-bottom: 1px solid #cbd5e1;
+      padding: 0 0.25rem 0.1rem;
+    }
+    .frac .den {
+      padding: 0.1rem 0.25rem 0;
+    }
+
+    sub, sup { font-size: 0.72em; line-height: 0; }
+  </style>
+</head>
+<body>
+  <div class="slide">
+    <div class="header">
+      <div class="title-group">
+        <h1>Hidden Axes of a Matrix: Two Core Proofs</h1>
+        <p>Why eigenvectors of A<sup>T</sup>A stay orthogonal under A, and where &sigma;<sub>i</sub> comes from</p>
+      </div>
+      <div class="controls">
+        <button id="presentBtn" onclick="togglePresentMode()">Step-by-Step Mode</button>
+        <button id="nextBtn" onclick="nextStep()" style="display:none;">Next Step &rarr;</button>
+      </div>
+    </div>
+
+    <!-- Top Equation Pill -->
+    <div class="hero-pill math">
+      (<span class="it">A</span><sup>T</sup><span class="it">A</span>)<span class="v">v</span><sub><span class="v it">i</span></sub>
+      = <span class="s">&sigma;<sub><span class="it">i</span></sub><sup>2</sup></span><span class="v">v</span><sub><span class="v it">i</span></sub>
+      &nbsp;&nbsp;&Longrightarrow;&nbsp;&nbsp;
+      <span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>
+      = <span class="s">&sigma;<sub><span class="it">i</span></sub></span><span class="u">u</span><sub><span class="u it">i</span></sub>
+    </div>
+
+    <div class="grid">
+      <!-- PROOF 1: ORTHOGONALITY -->
+      <section class="card">
+        <span class="card-badge">Proof 1 &bull; Orthogonality</span>
+        <h2>Why <span class="v">v</span><sub>1</sub>, <span class="v">v</span><sub>2</sub> stay perpendicular after <span class="it">A</span></h2>
+
+        <div class="step" data-step="1">
+          <div class="step-label">1. Before A: A<sup>T</sup>A is always symmetric</div>
+          <div class="math">
+            (<span class="it">A</span><sup>T</sup><span class="it">A</span>)<sup>T</sup> = <span class="it">A</span><sup>T</sup>(<span class="it">A</span><sup>T</sup>)<sup>T</sup> = <span class="it">A</span><sup>T</sup><span class="it">A</span>
+            &nbsp;&rArr;&nbsp; orthonormal <span class="v">v</span><sub>1</sub> &middot; <span class="v">v</span><sub>2</sub> = 0
+          </div>
+        </div>
+
+        <div class="step" data-step="2">
+          <div class="step-label">2. After A: check the dot product of Av<sub>1</sub> and Av<sub>2</sub></div>
+          <div class="math math-block">
+            <div>
+              (<span class="it">A</span><span class="v">v</span><sub>1</sub>) &middot; (<span class="it">A</span><span class="v">v</span><sub>2</sub>)
+              = (<span class="it">A</span><span class="v">v</span><sub>1</sub>)<sup>T</sup>(<span class="it">A</span><span class="v">v</span><sub>2</sub>)
+              = <span class="v">v</span><sub>1</sub><sup>T</sup>(<span class="it">A</span><sup>T</sup><span class="it">A</span><span class="v">v</span><sub>2</sub>)
+            </div>
+            <div>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+              = <span class="v">v</span><sub>1</sub><sup>T</sup>(<span class="s">&sigma;<sub>2</sub><sup>2</sup></span><span class="v">v</span><sub>2</sub>)
+              = <span class="s">&sigma;<sub>2</sub><sup>2</sup></span>(<span class="v">v</span><sub>1</sub> &middot; <span class="v">v</span><sub>2</sub>)
+              = <strong>0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="conclusion step" data-step="3">
+          <strong>Result:</strong> Because (<span class="it">A</span><span class="v">v</span><sub>1</sub>) &middot; (<span class="it">A</span><span class="v">v</span><sub>2</sub>) = 0, the eigenvectors of <span class="it">A</span><sup>T</sup><span class="it">A</span> map directly to perpendicular axes on the output ellipse.
+        </div>
+      </section>
+
+      <!-- PROOF 2: WHERE SIGMA_I COMES FROM -->
+      <section class="card sigma-card">
+        <span class="card-badge">Proof 2 &bull; Scaling Factor</span>
+        <h2>Where <span class="s">&sigma;<sub><span class="it">i</span></sub></span> comes from in <span class="it">A</span><span class="v">v</span><sub><span class="it">i</span></sub> = <span class="s">&sigma;<sub><span class="it">i</span></sub></span><span class="u">u</span><sub><span class="it">i</span></sub></h2>
+
+        <div class="step" data-step="4">
+          <div class="step-label">1. Factor Av<sub>i</sub> into its length and unit direction u<sub>i</sub></div>
+          <div class="math">
+            <span class="u">u</span><sub><span class="u it">i</span></sub> =
+            <span class="frac">
+              <span class="num"><span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub></span>
+              <span class="den">&parallel;<span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>&parallel;</span>
+            </span>
+            &nbsp;&rArr;&nbsp;
+            <span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub> = &parallel;<span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>&parallel;<span class="u">u</span><sub><span class="u it">i</span></sub>
+          </div>
+        </div>
+
+        <div class="step" data-step="5">
+          <div class="step-label">2. Compute &parallel;Av<sub>i</sub>&parallel;<sup>2</sup> using (A<sup>T</sup>A)v<sub>i</sub> = &lambda;<sub>i</sub>v<sub>i</sub> and &parallel;v<sub>i</sub>&parallel; = 1</div>
+          <div class="math math-block">
+            <div>
+              &parallel;<span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>&parallel;<sup>2</sup>
+              = (<span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>)<sup>T</sup>(<span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>)
+              = <span class="v">v</span><sub><span class="v it">i</span></sub><sup>T</sup>(<span class="it">A</span><sup>T</sup><span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>)
+            </div>
+            <div>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+              = <span class="v">v</span><sub><span class="v it">i</span></sub><sup>T</sup>(&lambda;<sub><span class="it">i</span></sub><span class="v">v</span><sub><span class="v it">i</span></sub>)
+              = &lambda;<sub><span class="it">i</span></sub>&parallel;<span class="v">v</span><sub><span class="v it">i</span></sub>&parallel;<sup>2</sup>
+              = <strong>&lambda;<sub><span class="it">i</span></sub></strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="conclusion step" data-step="6">
+          <strong>Result:</strong> Since &lambda;<sub><span class="it">i</span></sub> = &parallel;<span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>&parallel;<sup>2</sup> &ge; 0, we write &lambda;<sub><span class="it">i</span></sub> = <span class="s">&sigma;<sub><span class="it">i</span></sub><sup>2</sup></span>. Thus <span class="s">&sigma;<sub><span class="it">i</span></sub></span> = &radic;&lambda;<sub><span class="it">i</span></sub> = &parallel;<span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub>&parallel;, giving <span class="it">A</span><span class="v">v</span><sub><span class="v it">i</span></sub> = <span class="s">&sigma;<sub><span class="it">i</span></sub></span><span class="u">u</span><sub><span class="u it">i</span></sub>.
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let presentMode = false;
+    let currentStep = 0;
+    const steps = Array.from(document.querySelectorAll('.step'));
+
+    function togglePresentMode() {
+      presentMode = !presentMode;
+      const presentBtn = document.getElementById('presentBtn');
+      const nextBtn = document.getElementById('nextBtn');
+
+      if (presentMode) {
+        currentStep = 1;
+        presentBtn.classList.add('active');
+        presentBtn.textContent = 'Show All';
+        nextBtn.style.display = 'inline-block';
+      } else {
+        presentBtn.classList.remove('active');
+        presentBtn.textContent = 'Step-by-Step Mode';
+        nextBtn.style.display = 'none';
+      }
+      renderSteps();
+    }
+
+    function nextStep() {
+      if (currentStep < steps.length) {
+        currentStep++;
+      } else {
+        currentStep = 1;
+      }
+      renderSteps();
+    }
+
+    function renderSteps() {
+      steps.forEach((el, idx) => {
+        if (!presentMode || idx < currentStep) {
+          el.classList.remove('hidden-step');
+        } else {
+          el.classList.add('hidden-step');
+        }
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (presentMode && (e.key === 'ArrowRight' || e.key === ' ')) {
+        e.preventDefault();
+        nextStep();
+      }
+    });
+  </script>
+</body>
+</html>
