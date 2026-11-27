@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVD Visualized: From Matrix to Rank-1 Patterns</title>
+
+  <!-- KaTeX for crisp mathematical typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-elev: #0e1526;
+      --bg-card: rgba(17, 25, 44, 0.78);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+
+      /* Color coding matching 3Blue1Brown-style visual math */
+      --c-u: #f472b6;      /* Left singular vectors U (Rose/Magenta) */
+      --c-u2: #fb7185;
+      --c-s: #fbbf24;      /* Singular values Sigma (Amber/Gold) */
+      --c-v: #38bdf8;      /* Right singular vectors V (Cyan/Sky) */
+      --c-v2: #818cf8;
+      --c-a: #f8fafc;      /* Matrix A (Bright White) */
+      --c-ok: #34d399;     /* Emerald */
+
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 15% -10%, rgba(56, 189, 248, 0.11), transparent 60%),
+        radial-gradient(1000px 600px at 85% 5%, rgba(244, 114, 182, 0.10), transparent 60%),
+        radial-gradient(900px 700px at 50% 100%, rgba(251, 191, 36, 0.06), transparent 60%),
+        var(--bg);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+    }
+
+    /* Header & Navigation */
+    header.hero {
+      text-align: center;
+      padding: 26px 16px 34px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 34px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--c-s);
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.9rem, 3.6vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(120deg, #fff 15%, var(--c-v) 52%, var(--c-u) 88%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      max-width: 780px;
+      margin: 0 auto 22px;
+      color: var(--muted);
+      font-size: 1.03rem;
+    }
+
+    .pipeline-pill {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .pipeline-pill .arrow {
+      color: var(--dim);
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .chapter-nav {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .chapter-nav a {
+      text-decoration: none;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      transition: all 0.2s ease;
+    }
+    .chapter-nav a:hover {
+      border-color: var(--c-v);
+      background: rgba(56, 189, 248, 0.12);
+      transform: translateY(-1px);
+    }
+
+    /* Sections & Cards */
+    section.chapter {
+      margin-bottom: 48px;
+    }
+
+    .chapter-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .chapter-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .chapter-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(244, 114, 182, 0.24));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .chapter-tag {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* Color badges & text helpers */
+    .u-col { color: var(--c-u); }
+    .s-col { color: var(--c-s); }
+    .v-col { color: var(--c-v); }
+    .ok-col { color: var(--c-ok); }
+    .mono { font-family: var(--mono); }
+
+    /* Controls & Buttons */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    button {
+      font-family: var(--sans);
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    button.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--c-v);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(244, 114, 182, 0.24));
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #fff;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--c-v);
+      cursor: pointer;
+    }
+
+    /* Chapter 1 Canvas & Sliders */
+    .canvas-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: radial-gradient(circle at 50% 50%, #10192d 0%, #070b14 100%);
+    }
+
+    #geoCanvas {
+      display: block;
+      width: 100%;
+      height: 410px;
+    }
+
+    .canvas-hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      background: rgba(7, 11, 20, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .step-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 14px 0 10px;
+    }
+
+    .step-btn {
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .step-btn small {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 0.74rem;
+    }
+    .step-btn.active {
+      border-color: var(--c-s);
+      background: rgba(251, 191, 36, 0.14);
+    }
+
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+
+    .matrix-sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 14px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.24);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .slider-item label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    /* Derivation steps */
+    .deriv-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .deriv-step {
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .deriv-step.highlight {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.06);
+    }
+
+    .deriv-step-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .deriv-step p {
+      margin: 0 0 8px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .math-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(6, 10, 19, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      overflow-x: auto;
+      text-align: center;
+      font-size: 0.95rem;
+    }
+
+    /* Live Matrix Bracket Display */
+    .live-svd-eq {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 10px;
+      margin-top: 10px;
+      background: rgba(6, 10, 19, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+
+    .mat-block {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mat-label {
+      font-family: var(--sans);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .mat-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      gap: 4px 10px;
+      padding: 6px 10px;
+      border-left: 2px solid rgba(255, 255, 255, 0.4);
+      border-right: 2px solid rgba(255, 255, 255, 0.4);
+      border-radius: 5px;
+      text-align: right;
+    }
+
+    .mat-grid.u-mat { border-color: var(--c-u); }
+    .mat-grid.s-mat { border-color: var(--c-s); }
+    .mat-grid.v-mat { border-color: var(--c-v); }
+
+    /* Chapter 2: Algebraic Bridge to Outer Products */
+    .bridge-stages {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .bridge-stages { grid-template-columns: 1fr; }
+    }
+
+    .stage-card {
+      position: relative;
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .stage-card:hover, .stage-card.active {
+      border-color: var(--c-s);
+      background: rgba(251, 191, 36, 0.06);
+      transform: translateY(-2px);
+    }
+
+    .stage-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      margin-bottom: 8px;
+    }
+
+    .stage-card h3 {
+      margin: 0 0 6px;
+      font-size: 1rem;
+    }
+
+    .stage-card p {
+      margin: 0 0 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    /* Visual Block Multiplier SVG / HTML */
+    .visual-expansion-box {
+      padding: 18px;
+      border-radius: 14px;
+      background: rgba(6, 10, 19, 0.72);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+      overflow-x: auto;
+    }
+
+    .live-2x2-outer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+    }
+
+    .mini-heat-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-heat-cap {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    /* Chapter 3: 10x10 Rank-1 Pattern Lab */
+    .lab-top {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 920px) {
+      .lab-top { grid-template-columns: 1fr; }
+    }
+
+    .heat-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(6, 10, 19, 0.75);
+      border: 1px solid var(--border);
+    }
+
+    .heat-panel h4 {
+      margin: 0 0 4px;
+      font-size: 0.92rem;
+    }
+
+    .heat-panel .sub {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    canvas.heat-canvas {
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      image-rendering: pixelated;
+    }
+
+    #targetCanvas {
+      cursor: crosshair;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.12);
+    }
+
+    .spectrum-bar-box {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .spectrum-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .spectrum-bars {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 86px;
+      padding-top: 8px;
+    }
+
+    .spec-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+      justify-content: flex-end;
+      cursor: pointer;
+    }
+
+    .spec-fill {
+      width: 100%;
+      min-height: 3px;
+      border-radius: 5px 5px 2px 2px;
+      background: linear-gradient(180deg, var(--c-s), rgba(251, 191, 36, 0.45));
+      transition: height 0.25s ease, opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    .spec-col.inactive .spec-fill {
+      background: rgba(148, 163, 184, 0.25);
+      opacity: 0.5;
+    }
+
+    .spec-val {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .spec-idx {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .pattern-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+
+    .pattern-card {
+      padding: 11px;
+      border-radius: 12px;
+      background: rgba(6, 10, 19, 0.72);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+    }
+
+    .pattern-card.included {
+      border-color: rgba(251, 191, 36, 0.45);
+      box-shadow: 0 6px 20px rgba(251, 191, 36, 0.08);
+    }
+
+    .pattern-card.excluded {
+      opacity: 0.42;
+      filter: grayscale(0.4);
+    }
+
+    .pattern-head {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .outer-diagram {
+      display: grid;
+      grid-template-columns: 16px 86px;
+      grid-template-rows: 16px 86px;
+      gap: 5px;
+      align-items: center;
+      justify-items: center;
+    }
+
+    .outer-corner {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .colorbar-legend {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    .colorbar-grad {
+      width: 150px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f43f5e 0%, #0f172a 50%, #38bdf8 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      color: var(--dim);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="eyebrow">Interactive Linear Algebra</div>
+      <h1>Singular Value Decomposition, Visualized</h1>
+      <p class="subtitle">
+        See how any matrix $A$ factors geometrically and algebraically into
+        <strong>rotate &rarr; stretch &rarr; rotate</strong> ($U\Sigma V^T$),
+        and how that product unrolls into a <strong>sum of rank-1 plaid patterns</strong>.
+      </p>
+
+      <div class="pipeline-pill" id="heroPipeline"></div>
+
+      <nav class="chapter-nav">
+        <a href="#ch1">1. Matrix &rarr; U&Sigma;V&#7488; (Geometry &amp; Proof)</a>
+        <a href="#ch2">2. U&Sigma;V&#7488; &rarr; Sum of Rank-1 Patterns</a>
+        <a href="#ch3">3. Interactive Rank-1 Pattern Lab</a>
+      </nav>
+    </header>
+
+    <!-- ============================================================ -->
+    <!-- CHAPTER 1: FROM A MATRIX TO A = U \Sigma V^T                 -->
+    <!-- ============================================================ -->
+    <section class="chapter" id="ch1">
+      <div class="chapter-header">
+        <div class="chapter-title">
+          <div class="chapter-num">1</div>
+          <h2>From a Matrix $A$ to $A = U \Sigma V^T$</h2>
+        </div>
+        <div class="chapter-tag">Any linear map is a rotation/reflection, an axis stretch, and another rotation/reflection</div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: Interactive 2D Geometry -->
+        <div class="card">
+          <div class="btn-row" id="presets2d">
+            <button class="active" data-preset="shear">Shear + Stretch</button>
+            <button data-preset="rotscale">Rotate + Scale</button>
+            <button data-preset="reflect">Reflection</button>
+            <button data-preset="rank1">Nearly Rank-1</button>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="geoCanvas"></canvas>
+            <div class="canvas-hud">
+              <div class="hud-pill" id="hudStepLabel">Step 0: Input Space</div>
+              <div class="hud-pill">
+                <span class="legend-dot" style="background:var(--c-v)"></span><span class="v-col">v₁, v₂</span> &nbsp;
+                <span class="legend-dot" style="background:var(--c-u)"></span><span class="u-col">σᵢuᵢ</span> &nbsp;
+                <span class="legend-dot" style="background:rgba(255,255,255,0.35)"></span>Target A(○)
+              </div>
+            </div>
+          </div>
+
+          <div class="step-bar" id="geoSteps">
+            <button class="step-btn active" data-step="0">
+              <span><strong>0.</strong> Input $\mathbf{x}$</span>
+              <small>Unit circle &amp; $\mathbf{v}_1,\mathbf{v}_2$</small>
+            </button>
+            <button class="step-btn" data-step="1">
+              <span><strong>1.</strong> Apply <span class="v-col">$V^T$</span></span>
+              <small>Align $\mathbf{v}_i$ to axes</small>
+            </button>
+            <button class="step-btn" data-step="2">
+              <span><strong>2.</strong> Apply <span class="s-col">$\Sigma$</span></span>
+              <small>Stretch by $\sigma_1, \sigma_2$</small>
+            </button>
+            <button class="step-btn" data-step="3">
+              <span><strong>3.</strong> Apply <span class="u-col">$U$</span></span>
+              <small>Rotate/flip to $A(\bigcirc)$</small>
+            </button>
+          </div>
+
+          <div class="scrubber-row">
+            <button class="primary" id="playGeoBtn">&#9654; Animate</button>
+            <input type="range" id="geoScrub" min="0" max="3" step="0.01" value="0" />
+            <span class="mono" id="geoScrubVal" style="font-size:0.8rem; min-width:52px; text-align:right;">t = 0.00</span>
+          </div>
+
+          <div class="matrix-sliders">
+            <div class="slider-item">
+              <label><span>$a_{11}$ (row 1, col 1)</span><span class="mono" id="val_a11">1.50</span></label>
+              <input type="range" id="sl_a11" min="-2.2" max="2.2" step="0.05" value="1.5" />
+            </div>
+            <div class="slider-item">
+              <label><span>$a_{12}$ (row 1, col 2)</span><span class="mono" id="val_a12">0.90</span></label>
+              <input type="range" id="sl_a12" min="-2.2" max="2.2" step="0.05" value="0.9" />
+            </div>
+            <div class="slider-item">
+              <label><span>$a_{21}$ (row 2, col 1)</span><span class="mono" id="val_a21">0.30</span></label>
+              <input type="range" id="sl_a21" min="-2.2" max="2.2" step="0.05" value="0.3" />
+            </div>
+            <div class="slider-item">
+              <label><span>$a_{22}$ (row 2, col 2)</span><span class="mono" id="val_a22">1.10</span></label>
+              <input type="range" id="sl_a22" min="-2.2" max="2.2" step="0.05" value="1.1" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Algebraic Derivation -->
+        <div class="card">
+          <div class="deriv-stack">
+            <div class="deriv-step" id="deriv1">
+              <div class="deriv-step-head">
+                <span>Step A &bull; Find the Special Input Axes <span class="v-col">$V$</span></span>
+                <span class="v-col mono" id="liveEigInfo"></span>
+              </div>
+              <p>
+                We seek orthonormal directions $\mathbf{v}_i$ that remain orthogonal after $A$ acts.
+                Maximize output length squared: $\|A\mathbf{v}\|^2 = \mathbf{v}^T (A^T A) \mathbf{v}$.
+                Because $A^T A$ is symmetric, the Spectral Theorem guarantees orthonormal eigenvectors $\mathbf{v}_i$ with eigenvalues $\lambda_i = \sigma_i^2 \ge 0$:
+              </p>
+              <div class="math-box" id="eq_ata"></div>
+            </div>
+
+            <div class="deriv-step" id="deriv2">
+              <div class="deriv-step-head">
+                <span>Step B &bull; Define Singular Values <span class="s-col">$\Sigma$</span> &amp; Output Axes <span class="u-col">$U$</span></span>
+                <span class="s-col mono" id="liveSigInfo"></span>
+              </div>
+              <p>
+                Set $\sigma_i = \sqrt{\lambda_i}$ and unit vectors $\mathbf{u}_i = \frac{1}{\sigma_i} A \mathbf{v}_i$.
+                Check that $\mathbf{u}_1, \mathbf{u}_2$ are automatically orthogonal:
+              </p>
+              <div class="math-box" id="eq_u_orth"></div>
+            </div>
+
+            <div class="deriv-step" id="deriv3">
+              <div class="deriv-step-head">
+                <span>Step C &bull; Assemble the Matrix Formula</span>
+                <span class="ok-col mono" id="liveDetInfo"></span>
+              </div>
+              <p>
+                Stacking the vector equations $A\mathbf{v}_i = \sigma_i \mathbf{u}_i$ column-by-column gives $AV = U\Sigma$.
+                Since $V$ is orthogonal ($V^{-1} = V^T$), multiply on the right by $V^T$:
+              </p>
+              <div class="math-box" id="eq_assemble"></div>
+
+              <!-- Live numerical matrices -->
+              <div class="live-svd-eq" id="liveSvdMatrixEq"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- CHAPTER 2: FROM A = U \Sigma V^T TO SUM OF RANK-1 PATTERNS   -->
+    <!-- ============================================================ -->
+    <section class="chapter" id="ch2">
+      <div class="chapter-header">
+        <div class="chapter-title">
+          <div class="chapter-num">2</div>
+          <h2>From $A = U\Sigma V^T$ to Sum of Rank-1 Patterns</h2>
+        </div>
+        <div class="chapter-tag">How matrix multiplication unrolls into an outer-product superposition</div>
+      </div>
+
+      <div class="card">
+        <div class="bridge-stages" id="bridgeStages">
+          <div class="stage-card active" data-stage="0">
+            <span class="stage-badge">1. Matrix Product</span>
+            <h3>Three-Matrix Chain</h3>
+            <p>Write $U$ by columns <span class="u-col">$\mathbf{u}_i$</span>, $\Sigma$ as diagonal weights <span class="s-col">$\sigma_i$</span>, and $V^T$ by rows <span class="v-col">$\mathbf{v}_i^T$</span>.</p>
+            <div class="math-box" id="stageMath0"></div>
+          </div>
+
+          <div class="stage-card" data-stage="1">
+            <span class="stage-badge">2. Absorb &Sigma;</span>
+            <h3>Scale Columns of $U$</h3>
+            <p>Multiplying $U$ on the right by diagonal $\Sigma$ simply scales column $i$ of $U$ by $\sigma_i$.</p>
+            <div class="math-box" id="stageMath1"></div>
+          </div>
+
+          <div class="stage-card" data-stage="2">
+            <span class="stage-badge">3. Outer-Product Sum</span>
+            <h3>Columns &times; Rows</h3>
+            <p>Column-times-row multiplication pairs each <span class="s-col">$\sigma_i$</span><span class="u-col">$\mathbf{u}_i$</span> with row <span class="v-col">$\mathbf{v}_i^T$</span> into a sum of rank-1 grids!</p>
+            <div class="math-box" id="stageMath2"></div>
+          </div>
+        </div>
+
+        <!-- Visual Block Graphic SVG -->
+        <div class="visual-expansion-box">
+          <div id="blockDiagramSvgWrap" style="min-width:740px;"></div>
+        </div>
+
+        <!-- Why Rank 1 & Live 2x2 Heatmap Proof -->
+        <div style="display:grid; grid-template-columns: 1fr 1.25fr; gap:18px; align-items:center;" class="rank1-explain-grid">
+          <div>
+            <h3 style="margin:0 0 8px; font-size:1.05rem;">Why is every $\sigma_i \mathbf{u}_i \mathbf{v}_i^T$ a Rank-1 Pattern?</h3>
+            <p style="margin:0 0 10px; font-size:0.88rem; color:var(--muted);">
+              The outer product $\mathbf{u}_i \mathbf{v}_i^T$ multiplies an $m\times 1$ column by a $1\times n$ row:
+              entry $(r, c)$ is simply <span class="u-col">$u_{i,r}$</span> $\cdot$ <span class="v-col">$v_{i,c}$</span>.
+            </p>
+            <p style="margin:0; font-size:0.88rem; color:var(--muted);">
+              Every column is a scaled copy of <span class="u-col">$\mathbf{u}_i$</span>, and every row is a scaled copy of <span class="v-col">$\mathbf{v}_i^T$</span>.
+              Its column space is 1-dimensional (<strong>rank 1</strong>), forming a horizontal-vertical <em>plaid pattern</em>!
+            </p>
+          </div>
+
+          <div>
+            <div style="font-size:0.78rem; color:var(--muted); text-align:center; margin-bottom:8px;">
+              Live verification using your $2\times 2$ matrix $A$ from Chapter 1:
+            </div>
+            <div class="live-2x2-outer" id="live2x2Outer"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- CHAPTER 3: INTERACTIVE 10x10 RANK-1 PATTERN LAB              -->
+    <!-- ============================================================ -->
+    <section class="chapter" id="ch3">
+      <div class="chapter-header">
+        <div class="chapter-title">
+          <div class="chapter-num">3</div>
+          <h2>Rank-1 Pattern Lab: $A = \sum_{i=1}^{10} \sigma_i \mathbf{u}_i \mathbf{v}_i^T$</h2>
+        </div>
+        <div class="chapter-tag">Draw or pick a $10\times 10$ matrix and watch rank-1 patterns build it layer by layer</div>
+      </div>
+
+      <div class="card">
+        <div class="btn-row" id="patternPresets">
+          <button class="active" data-pat="cross">Cross &amp; Ring</button>
+          <button data-pat="letterA">Letter "A"</button>
+          <button data-pat="wave">Diagonal Wave</button>
+          <button data-pat="rank2">Pure Rank-2 Plaid</button>
+          <button data-pat="checker">Checker + Gradient</button>
+          <button id="clearGridBtn">Clear Canvas</button>
+        </div>
+
+        <div class="lab-top">
+          <div class="heat-panel">
+            <h4>Target Matrix $A$ <span style="color:var(--c-v); font-size:0.78rem;">(Click/Drag to Paint!)</span></h4>
+            <div class="sub">$10 \times 10$ matrix &bull; Exact Rank = <span id="labExactRank" class="mono">?</span></div>
+            <canvas id="targetCanvas" class="heat-canvas" width="210" height="210"></canvas>
+          </div>
+
+          <div class="heat-panel">
+            <h4>Approximation $A_k = \sum_{i=1}^k \sigma_i \mathbf{u}_i \mathbf{v}_i^T$</h4>
+            <div class="sub">Using top <strong class="s-col" id="labKText">k = 2</strong> rank-1 patterns</div>
+            <canvas id="approxCanvas" class="heat-canvas" width="210" height="210"></canvas>
+          </div>
+
+          <div class="heat-panel">
+            <h4>Residual Error $A - A_k$</h4>
+            <div class="sub">Remaining Frobenius Error: <strong id="labErrText" class="mono">0.0%</strong></div>
+            <canvas id="errCanvas" class="heat-canvas" width="210" height="210"></canvas>
+          </div>
+        </div>
+
+        <!-- Spectrum & k slider -->
+        <div class="spectrum-bar-box">
+          <div class="spectrum-header">
+            <div>
+              <strong>Singular Value Spectrum ($\sigma_1 \ge \dots \ge \sigma_{10}$)</strong>
+              <span style="font-size:0.82rem; color:var(--muted); margin-left:8px;">
+                Energy captured: <strong class="ok-col mono" id="labEnergyText">0%</strong>
+              </span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; min-width:270px;">
+              <button class="primary" id="playKBtn">&#9654; Build</button>
+              <span class="mono" style="font-size:0.82rem;">k:</span>
+              <input type="range" id="kSlider" min="1" max="10" step="1" value="2" />
+              <span class="mono s-col" id="kBadge" style="font-weight:700; min-width:24px;">2</span>
+            </div>
+          </div>
+
+          <div class="spectrum-bars" id="spectrumBars"></div>
+        </div>
+
+        <!-- Individual Rank-1 Patterns -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong style="font-size:0.95rem;">
+            Individual Rank-1 Terms: $\sigma_i \times (\mathbf{u}_i \otimes \mathbf{v}_i^T)$
+          </strong>
+          <span style="font-size:0.8rem; color:var(--muted);">
+            Each card shows <span class="u-col">$\mathbf{u}_i$ (left bar)</span> &otimes; <span class="v-col">$\mathbf{v}_i^T$ (top bar)</span> = rank-1 grid
+          </span>
+        </div>
+
+        <div class="pattern-gallery" id="patternGallery"></div>
+
+        <div class="colorbar-legend">
+          <span>Negative (-1)</span>
+          <div class="colorbar-grad"></div>
+          <span>Zero (0)</span>
+          <span>Positive (+1)</span>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Pure HTML5 Canvas + Jacobi SVD Solver + KaTeX &bull; Interactive Linear Algebra Explorer
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. MATH RENDERING HELPERS
+    // =========================================================================
+    function renderTex(el, tex, displayMode = false) {
+      if (!el) return;
+      if (window.katex) {
+        window.katex.render(tex, el, { throwOnError: false, displayMode });
+      } else {
+        el.textContent = tex;
+      }
+    }
+
+    // Simple inline $...$ renderer once KaTeX loads
+    function renderInlineMathInDocument() {
+      if (!window.katex) return;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      const targets = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.parentElement && ['SCRIPT', 'STYLE', 'CODE', 'PRE'].includes(node.parentElement.tagName)) continue;
+        if (node.nodeValue && node.nodeValue.includes('$')) targets.push(node);
+      }
+      for (const textNode of targets) {
+        const parts = textNode.nodeValue.split(/\$([^$]+)\$/g);
+        if (parts.length <= 1) continue;
+        const frag = document.createDocumentFragment();
+        parts.forEach((part, idx) => {
+          if (idx % 2 === 0) {
+            frag.appendChild(document.createTextNode(part));
+          } else {
+            const span = document.createElement('span');
+            window.katex.render(part, span, { throwOnError: false, displayMode: false });
+            frag.appendChild(span);
+          }
+        });
+        textNode.parentNode.replaceChild(frag, textNode);
+      }
+    }
+
+    const fmt = (n, d = 2) => (Math.abs(n) < 1e-4 ? 0 : n).toFixed(d);
+
+    // Diverging color map: negative = rose (#f43f5e), 0 = #0f172a, positive = cyan (#38bdf8)
+    function valToRGB(val, maxAbs = 1) {
+      const t = Math.max(-1, Math.min(1, val / (maxAbs || 1)));
+      // Base neutral #0f172a -> (15, 23, 42)
+      const r0 = 15, g0 = 23, b0 = 42;
+      if (t >= 0) {
+        // Positive -> Cyan (56, 189, 248) or bright white-cyan at extreme
+        const r = Math.round(r0 + (56 - r0) * t);
+        const g = Math.round(g0 + (189 - g0) * t);
+        const b = Math.round(b0 + (248 - b0) * t);
+        return `rgb(${r},${g},${b})`;
+      } else {
+        const s = -t;
+        // Negative -> Rose (244, 63, 94)
+        const r = Math.round(r0 + (244 - r0) * s);
+        const g = Math.round(g0 + (63 - g0) * s);
+        const b = Math.round(b0 + (94 - b0) * s);
+        return `rgb(${r},${g},${b})`;
+      }
+    }
+
+    // =========================================================================
+    // 1. EXACT 2x2 SVD SOLVER (for Chapter 1 & Chapter 2)
+    // =========================================================================
+    function computeSVD2x2(a, b, c, d) {
+      // A^T A = [[p, q], [q, r]]
+      const p = a * a + c * c;
+      const q = a * b + c * d;
+      const r = b * b + d * d;
+
+      const tr = p + r;
+      const disc = Math.sqrt((p - r) * (p - r) + 4 * q * q);
+      const l1 = Math.max(0, 0.5 * (tr + disc));
+      const l2 = Math.max(0, 0.5 * (tr - disc));
+      const s1 = Math.sqrt(l1);
+      const s2 = Math.sqrt(l2);
+
+      // Angle theta for V = [[cos th, -sin th], [sin th, cos th]] (det V = +1)
+      const theta = (Math.abs(q) < 1e-12 && Math.abs(p - r) < 1e-12)
+        ? 0
+        : 0.5 * Math.atan2(2 * q, p - r);
+
+      const v1 = [Math.cos(theta), Math.sin(theta)];
+      const v2 = [-Math.sin(theta), Math.cos(theta)];
+
+      let u1, u2;
+      if (s1 > 1e-9) {
+        u1 = [(a * v1[0] + b * v1[1]) / s1, (c * v1[0] + d * v1[1]) / s1];
+        const n1 = Math.hypot(u1[0], u1[1]) || 1;
+        u1 = [u1[0] / n1, u1[1] / n1];
+      } else {
+        u1 = [1, 0];
+      }
+
+      if (s2 > 1e-9) {
+        u2 = [(a * v2[0] + b * v2[1]) / s2, (c * v2[0] + d * v2[1]) / s2];
+        const n2 = Math.hypot(u2[0], u2[1]) || 1;
+        u2 = [u2[0] / n2, u2[1] / n2];
+      } else {
+        u2 = [-u1[1], u1[0]];
+      }
+
+      const detU = u1[0] * u2[1] - u1[1] * u2[0];
+      const phi = Math.atan2(u1[1], u1[0]);
+
+      return {
+        A: [[a, b], [c, d]],
+        ATA: [[p, q], [q, r]],
+        l1, l2, s1, s2,
+        theta, phi, detU,
+        v1, v2, u1, u2
+      };
+    }
+
+    // =========================================================================
+    // 2. CHAPTER 1: 2D GEOMETRY CANVAS & LIVE DERIVATION
+    // =========================================================================
+    const state2D = {
+      a11: 1.5, a12: 0.9, a21: 0.3, a22: 1.1,
+      t: 0, // 0..3
+      playing: false,
+      svd: null
+    };
+
+    const geoCanvas = document.getElementById('geoCanvas');
+    const geoCtx = geoCanvas.getContext('2d');
+
+    function resizeGeoCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = geoCanvas.getBoundingClientRect();
+      geoCanvas.width = Math.round(rect.width * dpr);
+      geoCanvas.height = Math.round(rect.height * dpr);
+      geoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawGeoCanvas();
+    }
+
+    // Compute smooth intermediate 2x2 matrix M(t) for t in [0, 3]
+    // t in [0,1]: I -> V^T (pure rotation by -theta)
+    // t in [1,2]: V^T -> Sigma * V^T (stretch along x, y to s1, s2)
+    // t in [2,3]: Sigma * V^T -> U * Sigma * V^T (flip y if detU < 0, then rotate by phi)
+    function getInterpolatedMatrix(svd, t) {
+      const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      const mul2 = (M, N) => [
+        [M[0][0] * N[0][0] + M[0][1] * N[1][0], M[0][0] * N[0][1] + M[0][1] * N[1][1]],
+        [M[1][0] * N[0][0] + M[1][1] * N[1][0], M[1][0] * N[0][1] + M[1][1] * N[1][1]]
+      ];
+      const rot = ang => [[Math.cos(ang), -Math.sin(ang)], [Math.sin(ang), Math.cos(ang)]];
+
+      // Stage 1: V^T (rotation by -theta)
+      const p1 = ease(Math.min(1, Math.max(0, t)));
+      const M_VT = rot(-svd.theta * p1);
+
+      // Stage 2: Sigma
+      const p2 = ease(Math.min(1, Math.max(0, t - 1)));
+      const sx = 1 + (svd.s1 - 1) * p2;
+      const sy = 1 + (svd.s2 - 1) * p2;
+      const M_S = [[sx, 0], [0, sy]];
+
+      // Stage 3: U = R(phi) * (detU < 0 ? diag(1, -1) : I)
+      const p3 = Math.min(1, Math.max(0, t - 2));
+      let M_U = [[1, 0], [0, 1]];
+      if (svd.detU >= 0) {
+        M_U = rot(svd.phi * ease(p3));
+      } else {
+        // First 40%: reflect across x-axis smoothly; remaining 60%: rotate by phi
+        const flipProg = ease(Math.min(1, p3 / 0.4));
+        const rotProg = ease(Math.max(0, (p3 - 0.4) / 0.6));
+        const M_flip = [[1, 0], [0, 1 - 2 * flipProg]];
+        M_U = mul2(rot(svd.phi * rotProg), M_flip);
+      }
+
+      return mul2(M_U, mul2(M_S, M_VT));
+    }
+
+    function applyMat(M, v) {
+      return [M[0][0] * v[0] + M[0][1] * v[1], M[1][0] * v[0] + M[1][1] * v[1]];
+    }
+
+    function drawArrow(ctx, x1, y1, x2, y2, color, width = 2.5, label = '', labelOffset = [8, -8]) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 2) return;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      const head = Math.min(11, Math.max(6, len * 0.25));
+      const ang = Math.atan2(dy, dx);
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(ang - 0.42), y2 - head * Math.sin(ang - 0.42));
+      ctx.lineTo(x2 - head * Math.cos(ang + 0.42), y2 - head * Math.sin(ang + 0.42));
+      ctx.closePath();
+      ctx.fill();
+
+      if (label) {
+        ctx.font = '700 12px Inter, sans-serif';
+        ctx.fillText(label, x2 + labelOffset[0], y2 + labelOffset[1]);
+      }
+      ctx.restore();
+    }
+
+    function drawGeoCanvas() {
+      const svd = state2D.svd;
+      if (!svd) return;
+      const w = geoCanvas.clientWidth;
+      const h = geoCanvas.clientHeight;
+      const cx = w * 0.5, cy = h * 0.52;
+      const scale = Math.min(w, h) * 0.16;
+      const toScreen = ([x, y]) => [cx + x * scale, cy - y * scale];
+
+      geoCtx.clearRect(0, 0, w, h);
+
+      // Subtle background grid
+      geoCtx.save();
+      geoCtx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      geoCtx.lineWidth = 1;
+      for (let g = -5; g <= 5; g++) {
+        const [gx] = toScreen([g, 0]);
+        const [, gy] = toScreen([0, g]);
+        geoCtx.beginPath(); geoCtx.moveTo(gx, 0); geoCtx.lineTo(gx, h); geoCtx.stroke();
+        geoCtx.beginPath(); geoCtx.moveTo(0, gy); geoCtx.lineTo(w, gy); geoCtx.stroke();
+      }
+      // Principal axes
+      geoCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      geoCtx.beginPath(); geoCtx.moveTo(0, cy); geoCtx.lineTo(w, cy); geoCtx.stroke();
+      geoCtx.beginPath(); geoCtx.moveTo(cx, 0); geoCtx.lineTo(cx, h); geoCtx.stroke();
+      geoCtx.restore();
+
+      const M = getInterpolatedMatrix(svd, state2D.t);
+
+      // Ghost: Unit circle
+      geoCtx.save();
+      geoCtx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      geoCtx.setLineDash([4, 4]);
+      geoCtx.lineWidth = 1.2;
+      geoCtx.beginPath();
+      geoCtx.arc(cx, cy, scale, 0, Math.PI * 2);
+      geoCtx.stroke();
+
+      // Ghost: Target A(circle)
+      geoCtx.strokeStyle = 'rgba(248, 250, 252, 0.28)';
+      geoCtx.setLineDash([5, 5]);
+      geoCtx.lineWidth = 1.5;
+      geoCtx.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const a = (i / 100) * Math.PI * 2;
+        const pt = toScreen(applyMat(svd.A, [Math.cos(a), Math.sin(a)]));
+        if (i === 0) geoCtx.moveTo(pt[0], pt[1]);
+        else geoCtx.lineTo(pt[0], pt[1]);
+      }
+      geoCtx.stroke();
+      geoCtx.restore();
+
+      // Current transformed grid lines inside circle (warped cross-hairs along v1, v2)
+      geoCtx.save();
+      geoCtx.strokeStyle = 'rgba(251, 191, 36, 0.16)';
+      geoCtx.lineWidth = 1;
+      for (let k = -0.5; k <= 0.5; k += 0.5) {
+        const a1 = toScreen(applyMat(M, [-1.1, k]));
+        const b1 = toScreen(applyMat(M, [1.1, k]));
+        geoCtx.beginPath(); geoCtx.moveTo(a1[0], a1[1]); geoCtx.lineTo(b1[0], b1[1]); geoCtx.stroke();
+      }
+      geoCtx.restore();
+
+      // Current transformed circle / ellipse
+      const grad = geoCtx.createLinearGradient(cx - scale, cy - scale, cx + scale, cy + scale);
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(0.5, '#fbbf24');
+      grad.addColorStop(1, '#f472b6');
+
+      geoCtx.save();
+      geoCtx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      geoCtx.strokeStyle = grad;
+      geoCtx.lineWidth = 2.8;
+      geoCtx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const a = (i / 120) * Math.PI * 2;
+        const pt = toScreen(applyMat(M, [Math.cos(a), Math.sin(a)]));
+        if (i === 0) geoCtx.moveTo(pt[0], pt[1]);
+        else geoCtx.lineTo(pt[0], pt[1]);
+      }
+      geoCtx.closePath();
+      geoCtx.fill();
+      geoCtx.stroke();
+      geoCtx.restore();
+
+      // Transformed standard basis e1, e2 (subtle)
+      const pe1 = toScreen(applyMat(M, [1, 0]));
+      const pe2 = toScreen(applyMat(M, [0, 1]));
+      drawArrow(geoCtx, cx, cy, pe1[0], pe1[1], 'rgba(255,255,255,0.3)', 1.5, 'e₁');
+      drawArrow(geoCtx, cx, cy, pe2[0], pe2[1], 'rgba(255,255,255,0.3)', 1.5, 'e₂');
+
+      // Transformed right singular vectors v1, v2!
+      const pv1 = toScreen(applyMat(M, svd.v1));
+      const pv2 = toScreen(applyMat(M, svd.v2));
+
+      const color1 = state2D.t < 1.5 ? '#38bdf8' : (state2D.t < 2.2 ? '#fbbf24' : '#f472b6');
+      const color2 = state2D.t < 1.5 ? '#818cf8' : (state2D.t < 2.2 ? '#f59e0b' : '#fb7185');
+      const lbl1 = state2D.t < 0.5 ? 'v₁' : (state2D.t < 1.5 ? 'Vᵀv₁=e₁' : (state2D.t < 2.5 ? 'σ₁e₁' : 'σ₁u₁'));
+      const lbl2 = state2D.t < 0.5 ? 'v₂' : (state2D.t < 1.5 ? 'Vᵀv₂=e₂' : (state2D.t < 2.5 ? 'σ₂e₂' : 'σ₂u₂'));
+
+      drawArrow(geoCtx, cx, cy, pv1[0], pv1[1], color1, 3.2, lbl1, [8, -6]);
+      drawArrow(geoCtx, cx, cy, pv2[0], pv2[1], color2, 3.2, lbl2, [8, -6]);
+
+      // Update HUD label
+      const hud = document.getElementById('hudStepLabel');
+      const t = state2D.t;
+      if (t < 0.05) hud.innerHTML = 'Step 0: <strong class="v-col">Input Space</strong> (unit circle &amp; v₁, v₂)';
+      else if (t <= 1.05) hud.innerHTML = 'Step 1: <strong class="v-col">Vᵀ</strong> rotates v₁, v₂ onto axes';
+      else if (t <= 2.05) hud.innerHTML = 'Step 2: <strong class="s-col">Σ</strong> stretches axes by σ₁, σ₂';
+      else hud.innerHTML = `Step 3: <strong class="u-col">U</strong> ${svd.detU < 0 ? 'reflects &amp; rotates' : 'rotates'} ellipse to A(○)`;
+
+      // Highlight matching step button
+      const activeIdx = t < 0.5 ? 0 : t < 1.5 ? 1 : t < 2.5 ? 2 : 3;
+      document.querySelectorAll('#geoSteps .step-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.step) === activeIdx);
+      });
+    }
+
+    function update2DSVD() {
+      const { a11, a12, a21, a22 } = state2D;
+      const svd = computeSVD2x2(a11, a12, a21, a22);
+      state2D.svd = svd;
+
+      // Update slider readouts
+      document.getElementById('val_a11').textContent = fmt(a11);
+      document.getElementById('val_a12').textContent = fmt(a12);
+      document.getElementById('val_a21').textContent = fmt(a21);
+      document.getElementById('val_a22').textContent = fmt(a22);
+
+      // Update live derivation info
+      document.getElementById('liveEigInfo').textContent = `λ₁=${fmt(svd.l1)}, λ₂=${fmt(svd.l2)}`;
+      document.getElementById('liveSigInfo').textContent = `σ₁=${fmt(svd.s1)}, σ₂=${fmt(svd.s2)}`;
+      document.getElementById('liveDetInfo').textContent = svd.detU < 0 ? 'det(U) = -1 (reflection)' : 'det(U) = +1 (rotation)';
+
+      // Live A = U Sigma V^T HTML Matrix Block
+      const eq = document.getElementById('liveSvdMatrixEq');
+      eq.innerHTML = `
+        <div class="mat-block">
+          <div class="mat-label">A</div>
+          <div class="mat-grid">
+            <span>${fmt(a11)}</span><span>${fmt(a12)}</span>
+            <span>${fmt(a21)}</span><span>${fmt(a22)}</span>
+          </div>
+        </div>
+        <span>=</span>
+        <div class="mat-block">
+          <div class="mat-label u-col">U</div>
+          <div class="mat-grid u-mat u-col">
+            <span>${fmt(svd.u1[0])}</span><span>${fmt(svd.u2[0])}</span>
+            <span>${fmt(svd.u1[1])}</span><span>${fmt(svd.u2[1])}</span>
+          </div>
+        </div>
+        <span>&middot;</span>
+        <div class="mat-block">
+          <div class="mat-label s-col">&Sigma;</div>
+          <div class="mat-grid s-mat s-col">
+            <span>${fmt(svd.s1)}</span><span>0.00</span>
+            <span>0.00</span><span>${fmt(svd.s2)}</span>
+          </div>
+        </div>
+        <span>&middot;</span>
+        <div class="mat-block">
+          <div class="mat-label v-col">V&#7488;</div>
+          <div class="mat-grid v-mat v-col">
+            <span>${fmt(svd.v1[0])}</span><span>${fmt(svd.v1[1])}</span>
+            <span>${fmt(svd.v2[0])}</span><span>${fmt(svd.v2[1])}</span>
+          </div>
+        </div>
+      `;
+
+      drawGeoCanvas();
+      updateChapter2Live2x2();
+    }
+
+    // Presets & Controls for Chapter 1
+    const PRESETS_2D = {
+      shear:    [1.5, 0.9, 0.3, 1.1],
+      rotscale: [1.2, -1.0, 1.0, 1.2],
+      reflect:  [1.4, 0.6, 0.6, -1.2],
+      rank1:    [1.6, 0.8, 0.8, 0.48]
+    };
+
+    document.getElementById('presets2d').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-preset]');
+      if (!btn) return;
+      document.querySelectorAll('#presets2d button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const [a11, a12, a21, a22] = PRESETS_2D[btn.dataset.preset];
+      Object.assign(state2D, { a11, a12, a21, a22 });
+      document.getElementById('sl_a11').value = a11;
+      document.getElementById('sl_a12').value = a12;
+      document.getElementById('sl_a21').value = a21;
+      document.getElementById('sl_a22').value = a22;
+      update2DSVD();
+    });
+
+    ['a11', 'a12', 'a21', 'a22'].forEach(k => {
+      document.getElementById('sl_' + k).addEventListener('input', e => {
+        state2D[k] = parseFloat(e.target.value);
+        document.querySelectorAll('#presets2d button').forEach(b => b.classList.remove('active'));
+        update2DSVD();
+      });
+    });
+
+    document.getElementById('geoScrub').addEventListener('input', e => {
+      state2D.playing = false;
+      document.getElementById('playGeoBtn').innerHTML = '&#9654; Animate';
+      state2D.t = parseFloat(e.target.value);
+      document.getElementById('geoScrubVal').textContent = `t = ${state2D.t.toFixed(2)}`;
+      drawGeoCanvas();
+    });
+
+    document.getElementById('geoSteps').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-step]');
+      if (!btn) return;
+      const targetT = parseFloat(btn.dataset.step);
+      animateGeoTo(targetT);
+    });
+
+    let geoAnimId = null;
+    function animateGeoTo(targetT) {
+      cancelAnimationFrame(geoAnimId);
+      state2D.playing = false;
+      document.getElementById('playGeoBtn').innerHTML = '&#9654; Animate';
+      const startT = state2D.t;
+      const startTime = performance.now();
+      const dur = 450;
+      function tick(now) {
+        const p = Math.min(1, (now - startTime) / dur);
+        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        state2D.t = startT + (targetT - startT) * ease;
+        document.getElementById('geoScrub').value = state2D.t;
+        document.getElementById('geoScrubVal').textContent = `t = ${state2D.t.toFixed(2)}`;
+        drawGeoCanvas();
+        if (p < 1) geoAnimId = requestAnimationFrame(tick);
+      }
+      geoAnimId = requestAnimationFrame(tick);
+    }
+
+    document.getElementById('playGeoBtn').addEventListener('click', () => {
+      if (state2D.playing) {
+        state2D.playing = false;
+        cancelAnimationFrame(geoAnimId);
+        document.getElementById('playGeoBtn').innerHTML = '&#9654; Animate';
+        return;
+      }
+      state2D.playing = true;
+      document.getElementById('playGeoBtn').innerHTML = '&#10074;&#10074; Pause';
+      if (state2D.t >= 2.98) state2D.t = 0;
+      let last = performance.now();
+      function loop(now) {
+        if (!state2D.playing) return;
+        const dt = (now - last) / 1000;
+        last = now;
+        state2D.t += dt * 0.65;
+        if (state2D.t >= 3) {
+          state2D.t = 3;
+          state2D.playing = false;
+          document.getElementById('playGeoBtn').innerHTML = '&#9654; Animate';
+        }
+        document.getElementById('geoScrub').value = state2D.t;
+        document.getElementById('geoScrubVal').textContent = `t = ${state2D.t.toFixed(2)}`;
+        drawGeoCanvas();
+        if (state2D.playing) geoAnimId = requestAnimationFrame(loop);
+      }
+      geoAnimId = requestAnimationFrame(loop);
+    });
+
+    // =========================================================================
+    // 3. CHAPTER 2: BLOCK MATRIX VISUAL EXPANSION & LIVE 2x2 OUTER CHECK
+    // =========================================================================
+    let activeBridgeStage = 0;
+
+    function drawBlockDiagram(stage) {
+      const wrap = document.getElementById('blockDiagramSvgWrap');
+      // Crisp custom SVG showing columns of U, diagonal Sigma, rows of V^T turning into sum of outer products
+      const s0Opacity = stage === 0 ? 1 : 0.35;
+      const s1Opacity = stage === 1 ? 1 : 0.35;
+      const s2Opacity = stage === 2 ? 1 : 0.35;
+
+      wrap.innerHTML = `
+      <svg viewBox="0 0 880 185" width="100%" style="display:block;">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+
+        <!-- STAGE 0: U * Sigma * V^T -->
+        <g opacity="${s0Opacity}" style="transition:opacity .25s">
+          <text x="12" y="18" fill="#94a3b8" font-size="11" font-weight="700">1. FACTORIZED FORM</text>
+          <!-- Matrix A -->
+          <rect x="12" y="42" width="54" height="72" rx="5" fill="rgba(248,250,252,0.08)" stroke="#f8fafc" stroke-width="1.6"/>
+          <text x="39" y="83" fill="#f8fafc" font-size="16" font-weight="700" text-anchor="middle">A</text>
+          <text x="77" y="83" fill="#e2e8f0" font-size="18" text-anchor="middle">=</text>
+
+          <!-- U columns -->
+          <rect x="90" y="42" width="16" height="72" rx="3" fill="rgba(244,114,182,0.22)" stroke="#f472b6" stroke-width="1.5"/>
+          <text x="98" y="82" fill="#f472b6" font-size="11" font-weight="700" text-anchor="middle">u₁</text>
+          <rect x="110" y="42" width="16" height="72" rx="3" fill="rgba(251,113,133,0.18)" stroke="#fb7185" stroke-width="1.5"/>
+          <text x="118" y="82" fill="#fb7185" font-size="11" font-weight="700" text-anchor="middle">u₂</text>
+          <text x="135" y="82" fill="#94a3b8" font-size="12" text-anchor="middle">…</text>
+          <text x="112" y="132" fill="#f472b6" font-size="11" font-weight="700" text-anchor="middle">U</text>
+
+          <!-- Sigma diagonal -->
+          <rect x="148" y="52" width="52" height="52" rx="4" fill="rgba(251,191,36,0.08)" stroke="#fbbf24" stroke-width="1.5"/>
+          <line x1="154" y1="58" x2="194" y2="98" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3,2"/>
+          <circle cx="158" cy="62" r="4.5" fill="#fbbf24"/>
+          <circle cx="174" cy="78" r="3.5" fill="#fbbf24"/>
+          <circle cx="190" cy="94" r="2.5" fill="#fbbf24"/>
+          <text x="174" y="132" fill="#fbbf24" font-size="11" font-weight="700" text-anchor="middle">Σ</text>
+
+          <!-- V^T rows -->
+          <rect x="210" y="52" width="66" height="14" rx="3" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="243" y="63" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">v₁ᵀ</text>
+          <rect x="210" y="70" width="66" height="14" rx="3" fill="rgba(129,140,248,0.18)" stroke="#818cf8" stroke-width="1.5"/>
+          <text x="243" y="81" fill="#818cf8" font-size="10" font-weight="700" text-anchor="middle">v₂ᵀ</text>
+          <text x="243" y="100" fill="#94a3b8" font-size="12" text-anchor="middle">⋮</text>
+          <text x="243" y="132" fill="#38bdf8" font-size="11" font-weight="700" text-anchor="middle">Vᵀ</text>
+        </g>
+
+        <line x1="286" y1="78" x2="310" y2="78" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- STAGE 1: (U * Sigma) * V^T -->
+        <g opacity="${s1Opacity}" style="transition:opacity .25s">
+          <text x="322" y="18" fill="#94a3b8" font-size="11" font-weight="700">2. SCALE COLUMNS BY σᵢ</text>
+          <rect x="322" y="42" width="24" height="72" rx="3" fill="rgba(251,191,36,0.12)" stroke="#f472b6" stroke-width="1.6"/>
+          <text x="334" y="82" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle">σ₁u₁</text>
+          <rect x="350" y="42" width="24" height="72" rx="3" fill="rgba(251,191,36,0.08)" stroke="#fb7185" stroke-width="1.5"/>
+          <text x="362" y="82" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle">σ₂u₂</text>
+          <text x="384" y="82" fill="#94a3b8" font-size="12" text-anchor="middle">…</text>
+          <text x="352" y="132" fill="#fbbf24" font-size="11" font-weight="700" text-anchor="middle">UΣ</text>
+
+          <rect x="398" y="52" width="66" height="14" rx="3" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="431" y="63" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">v₁ᵀ</text>
+          <rect x="398" y="70" width="66" height="14" rx="3" fill="rgba(129,140,248,0.18)" stroke="#818cf8" stroke-width="1.5"/>
+          <text x="431" y="81" fill="#818cf8" font-size="10" font-weight="700" text-anchor="middle">v₂ᵀ</text>
+          <text x="431" y="100" fill="#94a3b8" font-size="12" text-anchor="middle">⋮</text>
+          <text x="431" y="132" fill="#38bdf8" font-size="11" font-weight="700" text-anchor="middle">Vᵀ</text>
+        </g>
+
+        <line x1="474" y1="78" x2="498" y2="78" stroke="#94a3b8" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- STAGE 2: SUM OF RANK-1 OUTER PRODUCTS -->
+        <g opacity="${s2Opacity}" style="transition:opacity .25s">
+          <text x="510" y="18" fill="#fbbf24" font-size="11" font-weight="700">3. SUM OF RANK-1 PATTERNS</text>
+
+          <!-- Term 1 -->
+          <text x="516" y="83" fill="#fbbf24" font-size="13" font-weight="700">σ₁</text>
+          <rect x="536" y="46" width="12" height="62" rx="2" fill="rgba(244,114,182,0.3)" stroke="#f472b6" stroke-width="1.3"/>
+          <rect x="552" y="46" width="52" height="12" rx="2" fill="rgba(56,189,248,0.3)" stroke="#38bdf8" stroke-width="1.3"/>
+          <rect x="552" y="62" width="52" height="46" rx="4" fill="rgba(251,191,36,0.16)" stroke="#fbbf24" stroke-width="1.4"/>
+          <!-- plaid lines -->
+          <line x1="569" y1="62" x2="569" y2="108" stroke="rgba(255,255,255,0.22)"/>
+          <line x1="586" y1="62" x2="586" y2="108" stroke="rgba(255,255,255,0.22)"/>
+          <line x1="552" y1="77" x2="604" y2="77" stroke="rgba(255,255,255,0.22)"/>
+          <line x1="552" y1="92" x2="604" y2="92" stroke="rgba(255,255,255,0.22)"/>
+          <text x="578" y="128" fill="#fbbf24" font-size="10.5" font-weight="700" text-anchor="middle">σ₁ u₁ v₁ᵀ</text>
+
+          <text x="619" y="85" fill="#e2e8f0" font-size="18" font-weight="700" text-anchor="middle">+</text>
+
+          <!-- Term 2 -->
+          <text x="632" y="83" fill="#fbbf24" font-size="13" font-weight="700">σ₂</text>
+          <rect x="652" y="46" width="12" height="62" rx="2" fill="rgba(251,113,133,0.25)" stroke="#fb7185" stroke-width="1.3"/>
+          <rect x="668" y="46" width="52" height="12" rx="2" fill="rgba(129,140,248,0.25)" stroke="#818cf8" stroke-width="1.3"/>
+          <rect x="668" y="62" width="52" height="46" rx="4" fill="rgba(251,191,36,0.10)" stroke="#fbbf24" stroke-width="1.3"/>
+          <line x1="685" y1="62" x2="685" y2="108" stroke="rgba(255,255,255,0.16)"/>
+          <line x1="702" y1="62" x2="702" y2="108" stroke="rgba(255,255,255,0.16)"/>
+          <line x1="668" y1="77" x2="720" y2="77" stroke="rgba(255,255,255,0.16)"/>
+          <line x1="668" y1="92" x2="720" y2="92" stroke="rgba(255,255,255,0.16)"/>
+          <text x="694" y="128" fill="#fbbf24" font-size="10.5" font-weight="700" text-anchor="middle">σ₂ u₂ v₂ᵀ</text>
+
+          <text x="742" y="85" fill="#94a3b8" font-size="16" font-weight="700" text-anchor="middle">+ … +</text>
+
+          <!-- Term r -->
+          <text x="772" y="83" fill="#fbbf24" font-size="13" font-weight="700">σᵣ</text>
+          <rect x="790" y="46" width="12" height="62" rx="2" fill="rgba(244,114,182,0.2)" stroke="#f472b6" stroke-width="1.2"/>
+          <rect x="806" y="46" width="52" height="12" rx="2" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="1.2"/>
+          <rect x="806" y="62" width="52" height="46" rx="4" fill="rgba(251,191,36,0.06)" stroke="#fbbf24" stroke-width="1.2"/>
+          <text x="832" y="128" fill="#fbbf24" font-size="10.5" font-weight="700" text-anchor="middle">σᵣ uᵣ vᵣᵀ</text>
+        </g>
+
+        <!-- Bottom annotation -->
+        <text x="440" y="166" fill="#94a3b8" font-size="11.5" text-anchor="middle">
+          Matrix multiplication (columns of UΣ) × (rows of Vᵀ) literally sums the outer products of matching pairs!
+        </text>
+      </svg>`;
+    }
+
+    document.getElementById('bridgeStages').addEventListener('click', e => {
+      const card = e.target.closest('.stage-card');
+      if (!card) return;
+      activeBridgeStage = Number(card.dataset.stage);
+      document.querySelectorAll('.stage-card').forEach(c => c.classList.toggle('active', c === card));
+      drawBlockDiagram(activeBridgeStage);
+    });
+
+    function makeMini2x2Grid(mat, maxAbs) {
+      const cells = [mat[0][0], mat[0][1], mat[1][0], mat[1][1]].map(v => `
+        <div style="
+          width:46px; height:32px; display:grid; place-items:center;
+          border-radius:4px; font-family:var(--mono); font-size:0.75rem; font-weight:700;
+          background:${valToRGB(v, maxAbs)}; color:#f8fafc; text-shadow:0 1px 3px rgba(0,0,0,0.8);
+          border:1px solid rgba(255,255,255,0.14);
+        ">${fmt(v)}</div>
+      `).join('');
+      return `<div style="display:grid; grid-template-columns:1fr 1fr; gap:3px;">${cells}</div>`;
+    }
+
+    function updateChapter2Live2x2() {
+      const svd = state2D.svd;
+      if (!svd) return;
+      const outer = (s, u, v) => [
+        [s * u[0] * v[0], s * u[0] * v[1]],
+        [s * u[1] * v[0], s * u[1] * v[1]]
+      ];
+      const P1 = outer(svd.s1, svd.u1, svd.v1);
+      const P2 = outer(svd.s2, svd.u2, svd.v2);
+      const maxAbs = Math.max(1e-6, ...svd.A.flat().map(Math.abs), ...P1.flat().map(Math.abs), ...P2.flat().map(Math.abs));
+
+      document.getElementById('live2x2Outer').innerHTML = `
+        <div class="mini-heat-wrap">
+          ${makeMini2x2Grid(svd.A, maxAbs)}
+          <div class="mini-heat-cap">A</div>
+        </div>
+        <span style="font-size:1.2rem; font-weight:700;">=</span>
+        <div class="mini-heat-wrap">
+          ${makeMini2x2Grid(P1, maxAbs)}
+          <div class="mini-heat-cap s-col">σ₁u₁v₁ᵀ (${fmt(svd.s1)})</div>
+        </div>
+        <span style="font-size:1.2rem; font-weight:700;">+</span>
+        <div class="mini-heat-wrap">
+          ${makeMini2x2Grid(P2, maxAbs)}
+          <div class="mini-heat-cap s-col">σ₂u₂v₂ᵀ (${fmt(svd.s2)})</div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. GENERAL N x N ONE-SIDED JACOBI SVD SOLVER (for Chapter 3)
+    // =========================================================================
+    function jacobiSVD(A) {
+      const m = A.length;
+      const n = A[0].length;
+      // Copy A into W (m x n), V = I_n
+      const W = A.map(row => row.slice());
+      const V = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))
+      );
+
+      const maxSweeps = 35;
+      const tol = 1e-12;
+
+      for (let sweep = 0; sweep < maxSweeps; sweep++) {
+        let converged = true;
+        for (let p = 0; p < n - 1; p++) {
+          for (let q = p + 1; q < n; q++) {
+            let alpha = 0, beta = 0, gamma = 0;
+            for (let i = 0; i < m; i++) {
+              const wp = W[i][p], wq = W[i][q];
+              alpha += wp * wp;
+              beta += wq * wq;
+              gamma += wp * wq;
+            }
+            if (Math.abs(gamma) > tol * Math.sqrt(alpha * beta + 1e-30)) {
+              converged = false;
+              const zeta = (beta - alpha) / (2 * gamma);
+              const t = (zeta >= 0 ? 1 : -1) / (Math.abs(zeta) + Math.sqrt(1 + zeta * zeta));
+              const c = 1 / Math.sqrt(1 + t * t);
+              const s = c * t;
+
+              for (let i = 0; i < m; i++) {
+                const wp = W[i][p], wq = W[i][q];
+                W[i][p] = c * wp - s * wq;
+                W[i][q] = s * wp + c * wq;
+              }
+              for (let i = 0; i < n; i++) {
+                const vp = V[i][p], vq = V[i][q];
+                V[i][p] = c * vp - s * vq;
+                V[i][q] = s * vp + c * vq;
+              }
+            }
+          }
+        }
+        if (converged) break;
+      }
+
+      // Extract singular values and sort descending
+      const cols = [];
+      for (let j = 0; j < n; j++) {
+        let norm2 = 0;
+        const wCol = new Array(m);
+        const vCol = new Array(n);
+        for (let i = 0; i < m; i++) {
+          wCol[i] = W[i][j];
+          norm2 += wCol[i] * wCol[i];
+        }
+        for (let i = 0; i < n; i++) vCol[i] = V[i][j];
+        const sigma = Math.sqrt(norm2);
+        const uCol = sigma > 1e-10 ? wCol.map(x => x / sigma) : new Array(m).fill(0);
+        cols.push({ sigma, u: uCol, v: vCol });
+      }
+
+      cols.sort((a, b) => b.sigma - a.sigma);
+      return cols; // Array of { sigma, u: [m], v: [n] }
+    }
+
+    // =========================================================================
+    // 5. CHAPTER 3: 10x10 PATTERN LAB
+    // =========================================================================
+    const N = 10;
+    const labState = {
+      A: Array.from({ length: N }, () => new Array(N).fill(0)),
+      svdCols: [],
+      k: 2,
+      playing: false
+    };
+
+    function generatePresetGrid(name) {
+      const G = Array.from({ length: N }, () => new Array(N).fill(0));
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (name === 'cross') {
+            const onCross = (r === 4 || r === 5 || c === 4 || c === 5);
+            const dist = Math.hypot(r - 4.5, c - 4.5);
+            const onRing = dist >= 2.8 && dist <= 4.1;
+            G[r][c] = onCross ? 0.9 : (onRing ? -0.8 : -0.15);
+          } else if (name === 'letterA') {
+            const left = (c === Math.floor(4.5 - r * 0.4)) || (c === Math.ceil(4.5 - r * 0.4));
+            const right = (c === Math.floor(4.5 + r * 0.4)) || (c === Math.ceil(4.5 + r * 0.4));
+            const bar = (r === 6 && c >= 2 && c <= 7);
+            G[r][c] = (r >= 1 && (left || right || bar)) ? 1 : -0.2;
+          } else if (name === 'wave') {
+            G[r][c] = Math.sin((r + c) * 0.65) * 0.9;
+          } else if (name === 'rank2') {
+            // Sum of exactly 2 outer products
+            const u1 = Math.sin((r + 0.5) * Math.PI / N);
+            const v1 = Math.cos((c - 4.5) * 0.45);
+            const u2 = (r < 5 ? 0.7 : -0.7);
+            const v2 = (c % 2 === 0 ? 0.6 : -0.6);
+            G[r][c] = u1 * v1 + 0.65 * u2 * v2;
+          } else if (name === 'checker') {
+            const chk = ((r + c) % 2 === 0 ? 0.55 : -0.55);
+            const grad = (r - 4.5) / 9 + (c - 4.5) / 9;
+            G[r][c] = Math.max(-1, Math.min(1, chk + 0.55 * grad));
+          }
+        }
+      }
+      return G;
+    }
+
+    function drawHeatmap(canvas, M, maxAbs = 1) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const cw = W / N, ch = H / N;
+      ctx.clearRect(0, 0, W, H);
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          ctx.fillStyle = valToRGB(M[r][c], maxAbs);
+          ctx.fillRect(c * cw, r * ch, cw, ch);
+          ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+          ctx.strokeRect(c * cw, r * ch, cw, ch);
+        }
+      }
+    }
+
+    function drawVecBar(canvas, vec, horizontal = false) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const maxAbs = Math.max(0.15, ...vec.map(Math.abs));
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < N; i++) {
+        ctx.fillStyle = valToRGB(vec[i], maxAbs);
+        if (horizontal) {
+          const cw = W / N;
+          ctx.fillRect(i * cw, 0, cw, H);
+        } else {
+          const ch = H / N;
+          ctx.fillRect(0, i * ch, W, ch);
+        }
+      }
+    }
+
+    function updatePatternLab() {
+      const cols = jacobiSVD(labState.A);
+      labState.svdCols = cols;
+
+      // Compute exact rank & total Frobenius squared norm
+      const totalEnergy = cols.reduce((acc, c) => acc + c.sigma * c.sigma, 0) || 1e-12;
+      const exactRank = cols.filter(c => c.sigma > 1e-4).length;
+      document.getElementById('labExactRank').textContent = exactRank;
+
+      // Build A_k and error E_k
+      const k = labState.k;
+      const Ak = Array.from({ length: N }, () => new Array(N).fill(0));
+      let capturedEnergy = 0;
+      for (let idx = 0; idx < k; idx++) {
+        const { sigma, u, v } = cols[idx];
+        capturedEnergy += sigma * sigma;
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            Ak[r][c] += sigma * u[r] * v[c];
+          }
+        }
+      }
+
+      const Ek = Array.from({ length: N }, (_, r) =>
+        Array.from({ length: N }, (_, c) => labState.A[r][c] - Ak[r][c])
+      );
+
+      const errNorm2 = Ek.flat().reduce((a, x) => a + x * x, 0);
+      const relErr = 100 * Math.sqrt(errNorm2 / totalEnergy);
+      const capPct = 100 * (capturedEnergy / totalEnergy);
+
+      const maxAbsA = Math.max(0.8, ...labState.A.flat().map(Math.abs));
+      drawHeatmap(document.getElementById('targetCanvas'), labState.A, maxAbsA);
+      drawHeatmap(document.getElementById('approxCanvas'), Ak, maxAbsA);
+      drawHeatmap(document.getElementById('errCanvas'), Ek, maxAbsA);
+
+      document.getElementById('labKText').textContent = `k = ${k}`;
+      document.getElementById('kBadge').textContent = k;
+      document.getElementById('kSlider').value = k;
+      document.getElementById('labErrText').textContent = `${relErr.toFixed(1)}%`;
+      document.getElementById('labEnergyText').textContent = `${capPct.toFixed(1)}%`;
+
+      // Update Spectrum Bar Chart
+      const maxSig = Math.max(0.1, cols[0].sigma);
+      const specEl = document.getElementById('spectrumBars');
+      specEl.innerHTML = '';
+      cols.forEach((col, i) => {
+        const div = document.createElement('div');
+        div.className = `spec-col ${i < k ? 'active' : 'inactive'}`;
+        const hPct = Math.max(4, (col.sigma / maxSig) * 100);
+        div.innerHTML = `
+          <div class="spec-val">${col.sigma.toFixed(2)}</div>
+          <div class="spec-fill" style="height:${hPct * 0.56}px"></div>
+          <div class="spec-idx">σ${i + 1}</div>
+        `;
+        div.addEventListener('click', () => {
+          labState.k = i + 1;
+          updatePatternLab();
+        });
+        specEl.appendChild(div);
+      });
+
+      // Render Rank-1 Pattern Gallery
+      const galEl = document.getElementById('patternGallery');
+      galEl.innerHTML = '';
+      cols.forEach((col, i) => {
+        const card = document.createElement('div');
+        card.className = `pattern-card ${i < k ? 'included' : 'excluded'}`;
+        const energyPct = ((col.sigma * col.sigma) / totalEnergy) * 100;
+
+        card.innerHTML = `
+          <div class="pattern-head">
+            <span class="s-col">Term ${i + 1}: σ${i + 1} = ${col.sigma.toFixed(2)}</span>
+            <span class="mono" style="color:var(--muted);">${energyPct.toFixed(1)}%</span>
+          </div>
+          <div class="outer-diagram">
+            <div class="outer-corner">&otimes;</div>
+            <canvas class="v-bar" width="86" height="14" style="border-radius:3px; border:1px solid rgba(56,189,248,0.45);"></canvas>
+            <canvas class="u-bar" width="14" height="86" style="border-radius:3px; border:1px solid rgba(244,114,182,0.45);"></canvas>
+            <canvas class="p-grid heat-canvas" width="86" height="86"></canvas>
+          </div>
+          <div style="font-size:0.72rem; color:var(--muted);">
+            <span class="u-col">u${i + 1}</span> &otimes; <span class="v-col">v${i + 1}ᵀ</span>
+          </div>
+        `;
+
+        // Build rank-1 matrix sigma * u * v^T
+        const P = Array.from({ length: N }, (_, r) =>
+          Array.from({ length: N }, (_, c) => col.sigma * col.u[r] * col.v[c])
+        );
+        const pMax = Math.max(0.15, ...P.flat().map(Math.abs));
+        drawVecBar(card.querySelector('.v-bar'), col.v, true);
+        drawVecBar(card.querySelector('.u-bar'), col.u, false);
+        drawHeatmap(card.querySelector('.p-grid'), P, pMax);
+
+        card.addEventListener('click', () => {
+          labState.k = i + 1;
+          updatePatternLab();
+        });
+        galEl.appendChild(card);
+      });
+    }
+
+    // Painting interaction on Target Canvas
+    const targetCanvas = document.getElementById('targetCanvas');
+    let isPainting = false;
+    let paintValue = 1;
+
+    function paintAtEvent(e) {
+      const rect = targetCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (targetCanvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (targetCanvas.height / rect.height);
+      const c = Math.max(0, Math.min(N - 1, Math.floor(x / (targetCanvas.width / N))));
+      const r = Math.max(0, Math.min(N - 1, Math.floor(y / (targetCanvas.height / N))));
+      labState.A[r][c] = paintValue;
+      updatePatternLab();
+    }
+
+    targetCanvas.addEventListener('pointerdown', e => {
+      isPainting = true;
+      targetCanvas.setPointerCapture(e.pointerId);
+      const rect = targetCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (targetCanvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (targetCanvas.height / rect.height);
+      const c = Math.max(0, Math.min(N - 1, Math.floor(x / (targetCanvas.width / N))));
+      const r = Math.max(0, Math.min(N - 1, Math.floor(y / (targetCanvas.height / N))));
+      paintValue = labState.A[r][c] > 0.3 ? -0.9 : 1.0;
+      paintAtEvent(e);
+    });
+    targetCanvas.addEventListener('pointermove', e => {
+      if (isPainting) paintAtEvent(e);
+    });
+    window.addEventListener('pointerup', () => { isPainting = false; });
+
+    document.getElementById('patternPresets').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.id === 'clearGridBtn') {
+        labState.A = Array.from({ length: N }, () => new Array(N).fill(0));
+        updatePatternLab();
+        return;
+      }
+      if (!btn.dataset.pat) return;
+      document.querySelectorAll('#patternPresets button[data-pat]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      labState.A = generatePresetGrid(btn.dataset.pat);
+      updatePatternLab();
+    });
+
+    document.getElementById('kSlider').addEventListener('input', e => {
+      labState.playing = false;
+      document.getElementById('playKBtn').innerHTML = '&#9654; Build';
+      labState.k = parseInt(e.target.value, 10);
+      updatePatternLab();
+    });
+
+    let kTimer = null;
+    document.getElementById('playKBtn').addEventListener('click', () => {
+      if (labState.playing) {
+        labState.playing = false;
+        clearInterval(kTimer);
+        document.getElementById('playKBtn').innerHTML = '&#9654; Build';
+        return;
+      }
+      labState.playing = true;
+      document.getElementById('playKBtn').innerHTML = '&#10074;&#10074; Stop';
+      labState.k = 1;
+      updatePatternLab();
+      kTimer = setInterval(() => {
+        if (!labState.playing) return clearInterval(kTimer);
+        if (labState.k >= N) {
+          labState.playing = false;
+          clearInterval(kTimer);
+          document.getElementById('playKBtn').innerHTML = '&#9654; Build';
+        } else {
+          labState.k++;
+          updatePatternLab();
+        }
+      }, 550);
+    });
+
+    // =========================================================================
+    // 6. INITIALIZATION & STATIC LATEX FORMULAS
+    // =========================================================================
+    function initStaticEquations() {
+      // Hero pill
+      const heroPill = document.getElementById('heroPipeline');
+      heroPill.innerHTML = `
+        <span id="hp1"></span>
+        <span class="arrow">&rarr;</span>
+        <span id="hp2"></span>
+        <span class="arrow">&rarr;</span>
+        <span id="hp3"></span>
+      `;
+      renderTex(document.getElementById('hp1'), String.raw`A`);
+      renderTex(document.getElementById('hp2'), String.raw`\textcolor{#f472b6}{U}\,\textcolor{#fbbf24}{\Sigma}\,\textcolor{#38bdf8}{V^T}`);
+      renderTex(document.getElementById('hp3'), String.raw`\sum_{i=1}^{r} \textcolor{#fbbf24}{\sigma_i}\,\textcolor{#f472b6}{\mathbf{u}_i}\textcolor{#38bdf8}{\mathbf{v}_i^T}`);
+
+      // Chapter 1 equations
+      renderTex(
+        document.getElementById('eq_ata'),
+        String.raw`(A^T A)\,\textcolor{#38bdf8}{\mathbf{v}_i} = \textcolor{#fbbf24}{\sigma_i^2}\,\textcolor{#38bdf8}{\mathbf{v}_i}, \qquad \textcolor{#38bdf8}{\mathbf{v}_i^T \mathbf{v}_j} = \delta_{ij}`,
+        true
+      );
+      renderTex(
+        document.getElementById('eq_u_orth'),
+        String.raw`\textcolor{#f472b6}{\mathbf{u}_i^T \mathbf{u}_j} = \frac{1}{\sigma_i \sigma_j}\,\textcolor{#38bdf8}{\mathbf{v}_i^T}(A^T A)\textcolor{#38bdf8}{\mathbf{v}_j} = \frac{\sigma_j^2}{\sigma_i \sigma_j}\textcolor{#38bdf8}{\mathbf{v}_i^T \mathbf{v}_j} = \delta_{ij}`,
+        true
+      );
+      renderTex(
+        document.getElementById('eq_assemble'),
+        String.raw`A\textcolor{#38bdf8}{V} = \textcolor{#f472b6}{U}\textcolor{#fbbf24}{\Sigma} \;\;\Longrightarrow\;\; A = \textcolor{#f472b6}{U}\,\textcolor{#fbbf24}{\Sigma}\,\textcolor{#38bdf8}{V^T}`,
+        true
+      );
+
+      // Chapter 2 bridge formulas
+      renderTex(
+        document.getElementById('stageMath0'),
+        String.raw`A = \begin{bmatrix}\textcolor{#f472b6}{\mathbf{u}_1} & \cdots & \textcolor{#f472b6}{\mathbf{u}_r}\end{bmatrix} \begin{bmatrix}\textcolor{#fbbf24}{\sigma_1} & & \\ & \ddots & \\ & & \textcolor{#fbbf24}{\sigma_r}\end{bmatrix} \begin{bmatrix}\textcolor{#38bdf8}{\mathbf{v}_1^T} \\ \vdots \\ \textcolor{#38bdf8}{\mathbf{v}_r^T}\end{bmatrix}`,
+        true
+      );
+      renderTex(
+        document.getElementById('stageMath1'),
+        String.raw`A = \begin{bmatrix}\textcolor{#fbbf24}{\sigma_1}\textcolor{#f472b6}{\mathbf{u}_1} & \cdots & \textcolor{#fbbf24}{\sigma_r}\textcolor{#f472b6}{\mathbf{u}_r}\end{bmatrix} \begin{bmatrix}\textcolor{#38bdf8}{\mathbf{v}_1^T} \\ \vdots \\ \textcolor{#38bdf8}{\mathbf{v}_r^T}\end{bmatrix}`,
+        true
+      );
+      renderTex(
+        document.getElementById('stageMath2'),
+        String.raw`A = \sum_{i=1}^{r} \textcolor{#fbbf24}{\sigma_i}\,\textcolor{#f472b6}{\mathbf{u}_i}\textcolor{#38bdf8}{\mathbf{v}_i^T}`,
+        true
+      );
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Wait briefly for deferred KaTeX if needed
+      const bootMath = () => {
+        if (window.katex) {
+          initStaticEquations();
+          renderInlineMathInDocument();
+        } else {
+          setTimeout(bootMath, 40);
+        }
+      };
+      bootMath();
+
+      resizeGeoCanvas();
+      window.addEventListener('resize', resizeGeoCanvas);
+
+      update2DSVD();
+      drawBlockDiagram(0);
+
+      labState.A = generatePresetGrid('cross');
+      updatePatternLab();
+    });
+  </script>
+</body>
+</html>
