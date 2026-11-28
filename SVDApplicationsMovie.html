@@ -3,17 +3,18 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SVD — A Visual Film</title>
+<title>Singular Value Decomposition — Visual Essay</title>
 <style>
   :root {
-    --bg: #060810;
-    --panel: rgba(13, 17, 30, 0.78);
-    --border: rgba(148, 163, 184, 0.16);
-    --text: #e2e8f0;
+    --bg: #05070e;
+    --glass: rgba(10, 14, 26, 0.72);
+    --border: rgba(148, 163, 184, 0.14);
+    --text: #f1f5f9;
     --muted: #64748b;
     --cyan: #38bdf8;
+    --indigo: #818cf8;
     --violet: #a78bfa;
-    --amber: #fbbf24;
+    --gold: #fbbf24;
     --emerald: #34d399;
     --rose: #fb7185;
   }
@@ -25,15 +26,13 @@
     font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
     user-select: none;
+    -webkit-font-smoothing: antialiased;
   }
-  #stage {
+  #cinema {
     position: relative;
     width: 100vw;
     height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(circle at 50% 45%, #0f172a 0%, #060810 72%);
+    background: radial-gradient(ellipse 80% 70% at 50% 46%, #0c1324 0%, #05070e 75%);
   }
   canvas {
     display: block;
@@ -41,84 +40,116 @@
     height: 100%;
   }
 
-  /* Minimalist Top Scene Pills */
-  #scene-nav {
+  /* Subtle cinematic letterbox vignette */
+  #cinema::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 50%, transparent 58%, rgba(2, 4, 10, 0.65) 100%);
+  }
+
+  /* Top Chapter Bar */
+  #chapters {
     position: absolute;
     top: 16px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    gap: 6px;
-    padding: 6px 10px;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
     border-radius: 999px;
-    background: var(--panel);
+    background: var(--glass);
     border: 1px solid var(--border);
-    backdrop-filter: blur(14px);
-    z-index: 10;
-    flex-wrap: wrap;
-    justify-content: center;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    z-index: 20;
     max-width: 94vw;
+    overflow-x: auto;
+    scrollbar-width: none;
+    transition: opacity 0.35s ease;
   }
-  .pill {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 5px 10px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: all 0.25s ease;
-    white-space: nowrap;
+  #chapters::-webkit-scrollbar { display: none; }
+  #cinema.playing #chapters,
+  #cinema.playing #hud {
+    opacity: 0.48;
   }
-  .pill:hover { color: var(--text); background: rgba(255,255,255,0.06); }
-  .pill.active {
-    color: #060810;
-    background: linear-gradient(135deg, var(--cyan), var(--violet));
-    box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  #chapters:hover,
+  #hud:hover,
+  #cinema:not(.playing) #chapters,
+  #cinema:not(.playing) #hud {
+    opacity: 1 !important;
   }
 
-  /* Bottom Cinema Controls */
-  #controls {
+  .chap-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .chap-btn:hover {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .chap-btn.active {
+    color: #05070e;
+    font-weight: 700;
+    background: linear-gradient(135deg, #e2e8f0, #38bdf8);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.32);
+  }
+
+  /* Bottom Cinema HUD */
+  #hud {
     position: absolute;
     bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
-    width: min(760px, 92vw);
-    padding: 10px 16px;
+    width: min(740px, 92vw);
+    padding: 9px 14px;
     border-radius: 16px;
-    background: var(--panel);
+    background: var(--glass);
     border: 1px solid var(--border);
-    backdrop-filter: blur(16px);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     display: flex;
     align-items: center;
-    gap: 12px;
-    z-index: 10;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    gap: 10px;
+    z-index: 20;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+    transition: opacity 0.35s ease;
   }
-  .icon-btn {
-    width: 34px; height: 34px;
-    border-radius: 10px;
-    border: 1px solid rgba(255,255,255,0.08);
-    background: rgba(255,255,255,0.04);
-    color: var(--text);
+  .btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    color: #cbd5e1;
     display: grid;
     place-items: center;
     cursor: pointer;
-    transition: all 0.2s ease;
     flex-shrink: 0;
+    transition: all 0.2s ease;
   }
-  .icon-btn:hover {
-    background: rgba(56, 189, 248, 0.16);
-    border-color: rgba(56, 189, 248, 0.45);
+  .btn:hover {
     color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.4);
+    background: rgba(56, 189, 248, 0.12);
   }
-  .icon-btn.active {
+  .btn.on {
     color: var(--emerald);
     border-color: rgba(52, 211, 153, 0.45);
+    background: rgba(52, 211, 153, 0.1);
   }
-  #timeline-wrap {
+  #scrubber {
     position: relative;
     flex: 1;
     height: 24px;
@@ -126,81 +157,79 @@
     align-items: center;
     cursor: pointer;
   }
-  #timeline-track {
+  #track {
     position: relative;
     width: 100%;
-    height: 5px;
+    height: 4px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.2);
-    overflow: visible;
+    background: rgba(148, 163, 184, 0.18);
   }
-  #timeline-fill {
+  #fill {
     position: absolute;
     left: 0; top: 0; bottom: 0;
     width: 0%;
     border-radius: 999px;
-    background: linear-gradient(90deg, var(--cyan), var(--violet), var(--amber));
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+    background: linear-gradient(90deg, var(--cyan), var(--violet), var(--gold));
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
   }
-  #timeline-knob {
+  #knob {
     position: absolute;
     top: 50%;
-    width: 13px; height: 13px;
+    width: 12px; height: 12px;
     border-radius: 50%;
     background: #fff;
     transform: translate(-50%, -50%);
-    box-shadow: 0 0 10px rgba(255,255,255,0.8);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
     pointer-events: none;
   }
-  .tick {
+  .marker {
     position: absolute;
     top: -3px;
-    width: 2px;
-    height: 11px;
-    background: rgba(255,255,255,0.28);
-    border-radius: 2px;
+    width: 1.5px;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.25);
     pointer-events: none;
   }
-  #time-label {
+  #clock {
     font-variant-numeric: tabular-nums;
     font-size: 11px;
-    color: var(--muted);
+    color: #94a3b8;
     min-width: 72px;
     text-align: right;
     flex-shrink: 0;
   }
-  #speed-btn {
+  #rate-btn {
+    width: 36px;
     font-size: 11px;
     font-weight: 700;
-    width: 38px;
   }
 </style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="movie"></canvas>
+<div id="cinema" class="playing">
+  <canvas id="stage"></canvas>
 
-  <nav id="scene-nav"></nav>
+  <nav id="chapters"></nav>
 
-  <div id="controls">
-    <button class="icon-btn" id="play-btn" title="Play / Pause (Space)">
-      <svg id="play-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"></svg>
+  <div id="hud">
+    <button class="btn" id="play-btn" title="Play / Pause (Space)">
+      <svg id="play-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"></svg>
     </button>
-    <button class="icon-btn" id="restart-btn" title="Restart">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <button class="btn" id="reset-btn" title="Restart">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
       </svg>
     </button>
-    <div id="timeline-wrap">
-      <div id="timeline-track">
-        <div id="timeline-fill"></div>
-        <div id="timeline-knob"></div>
+    <div id="scrubber">
+      <div id="track">
+        <div id="fill"></div>
+        <div id="knob"></div>
       </div>
     </div>
-    <span id="time-label">0:00 / 0:54</span>
-    <button class="icon-btn" id="speed-btn" title="Playback Speed">1×</button>
-    <button class="icon-btn" id="audio-btn" title="Ambient Synth">
-      <svg id="audio-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <span id="clock">0:00 / 1:00</span>
+    <button class="btn" id="rate-btn" title="Speed">1×</button>
+    <button class="btn" id="sound-btn" title="Ambient Score (M)">
+      <svg id="sound-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
     </button>
   </div>
 </div>
@@ -210,28 +239,24 @@
   'use strict';
 
   // =========================================================================
-  // 1. REAL MATHEMATICAL SVD ENGINE (Jacobi Eigendecomposition on AᵀA)
+  // 1. EXACT JACOBI SVD ENGINE
   // =========================================================================
   function computeSVD(A) {
-    const m = A.length;
-    const n = A[0].length;
-    // Compute M = AᵀA (n x n symmetric)
+    const m = A.length, n = A[0].length;
     const M = Array.from({ length: n }, () => new Float64Array(n));
     for (let i = 0; i < n; i++) {
       for (let j = i; j < n; j++) {
-        let sum = 0;
-        for (let r = 0; r < m; r++) sum += A[r][i] * A[r][j];
-        M[i][j] = M[j][i] = sum;
+        let s = 0;
+        for (let r = 0; r < m; r++) s += A[r][i] * A[r][j];
+        M[i][j] = M[j][i] = s;
       }
     }
-    // Jacobi rotations on M -> V
     const V = Array.from({ length: n }, (_, i) => {
       const row = new Float64Array(n);
       row[i] = 1;
       return row;
     });
-    const maxSweeps = 18;
-    for (let sweep = 0; sweep < maxSweeps; sweep++) {
+    for (let sweep = 0; sweep < 16; sweep++) {
       let maxOff = 0;
       for (let p = 0; p < n - 1; p++) {
         for (let q = p + 1; q < n; q++) {
@@ -243,12 +268,10 @@
           const t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
           const c = 1 / Math.sqrt(1 + t * t);
           const s = t * c;
-
           const app = M[p][p], aqq = M[q][q];
           M[p][p] = app - t * apq;
           M[q][q] = aqq + t * apq;
           M[p][q] = M[q][p] = 0;
-
           for (let r = 0; r < n; r++) {
             if (r !== p && r !== q) {
               const mrp = M[r][p], mrq = M[r][q];
@@ -264,21 +287,16 @@
       if (maxOff < 1e-8) break;
     }
 
-    const pairs = [];
-    for (let i = 0; i < n; i++) {
-      pairs.push({ idx: i, sigma: Math.sqrt(Math.max(0, M[i][i])) });
-    }
-    pairs.sort((a, b) => b.sigma - a.sigma);
+    const order = Array.from({ length: n }, (_, i) => ({ i, s: Math.sqrt(Math.max(0, M[i][i])) }))
+      .sort((a, b) => b.s - a.s);
 
     const S = new Float64Array(n);
     const U = Array.from({ length: m }, () => new Float64Array(n));
-    const Vsorted = Array.from({ length: n }, () => new Float64Array(n));
-
+    const Vout = Array.from({ length: n }, () => new Float64Array(n));
     for (let k = 0; k < n; k++) {
-      const idx = pairs[k].idx;
-      const sig = pairs[k].sigma;
+      const idx = order[k].i, sig = order[k].s;
       S[k] = sig;
-      for (let r = 0; r < n; r++) Vsorted[r][k] = V[r][idx];
+      for (let r = 0; r < n; r++) Vout[r][k] = V[r][idx];
       if (sig > 1e-7) {
         for (let r = 0; r < m; r++) {
           let sum = 0;
@@ -287,28 +305,25 @@
         }
       }
     }
-    return { U, S, V: Vsorted, m, n };
+    return { U, S, V: Vout, m, n };
   }
 
-  function rankKApproximation(svd, kMax) {
+  function rankK(svd, kMax) {
     const { U, S, V, m, n } = svd;
-    const res = Array.from({ length: m }, () => new Float32Array(n));
+    const out = Array.from({ length: m }, () => new Float32Array(n));
     const lim = Math.min(kMax, S.length);
     for (let k = 0; k < lim; k++) {
       const sig = S[k];
       for (let r = 0; r < m; r++) {
         const uk = sig * U[r][k];
-        for (let c = 0; c < n; c++) {
-          res[r][c] += uk * V[c][k];
-        }
+        for (let c = 0; c < n; c++) out[r][c] += uk * V[c][k];
       }
     }
-    return res;
+    return out;
   }
 
-  // Deterministic PRNG for reproducible visuals
   function mulberry32(seed) {
-    return function() {
+    return () => {
       let t = seed += 0x6D2B79F5;
       t = Math.imul(t ^ (t >>> 15), t | 1);
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -317,1151 +332,1163 @@
   }
 
   // =========================================================================
-  // 2. PRECOMPUTE REAL DATASETS FOR SCENES
+  // 2. PRECOMPUTE AUTHENTIC DATASETS
   // =========================================================================
-  // Scene 2: 12x12 structured geometric matrix for Rank-1 Outer Products
-  const N2 = 12;
-  const matRank1 = Array.from({ length: N2 }, (_, r) =>
+  // Scene 2: 10x10 Matrix for Isometric Rank-1 Decomposition
+  const N2 = 10;
+  const matIso = Array.from({ length: N2 }, (_, r) =>
     Float64Array.from({ length: N2 }, (_, c) => {
       const x = (c - (N2 - 1) / 2) / (N2 / 2);
       const y = (r - (N2 - 1) / 2) / (N2 / 2);
-      const ring = Math.exp(-((Math.hypot(x, y) - 0.55) ** 2) * 14);
-      const diag = 0.65 * Math.exp(-((x - y) ** 2) * 7);
-      const cross = 0.5 * Math.exp(-((x + y) ** 2) * 10);
-      return Math.min(1, 0.15 + 0.75 * ring + diag * 0.5 + cross * 0.35);
+      const ring = Math.exp(-((Math.hypot(x, y) - 0.52) ** 2) * 10);
+      const wave = 0.55 * Math.cos(x * 2.2) * Math.cos(y * 2.2);
+      return Math.max(0.05, Math.min(1, 0.25 + 0.65 * ring + 0.35 * wave));
     })
   );
-  const svdRank1 = computeSVD(matRank1);
-  const rank1Layers = [];
-  for (let k = 0; k < 4; k++) {
+  const svdIso = computeSVD(matIso);
+  const isoLayers = [0, 1, 2, 3].map(k => {
     const layer = Array.from({ length: N2 }, () => new Float32Array(N2));
     for (let r = 0; r < N2; r++) {
       for (let c = 0; c < N2; c++) {
-        layer[r][c] = svdRank1.S[k] * svdRank1.U[r][k] * svdRank1.V[c][k];
+        layer[r][c] = svdIso.S[k] * svdIso.U[r][k] * svdIso.V[c][k];
       }
     }
-    rank1Layers.push(layer);
-  }
+    return layer;
+  });
 
-  // Scene 4: 28x28 Rich Geometric Portrait/Mandala for Compression
-  const N4 = 28;
+  // Scene 4: 34x34 Artistic Nautilus / Eye Motif for Smooth Compression
+  const N4 = 34;
   const matComp = Array.from({ length: N4 }, (_, r) =>
     Float64Array.from({ length: N4 }, (_, c) => {
       const x = (c - (N4 - 1) / 2) / (N4 / 2);
       const y = (r - (N4 - 1) / 2) / (N4 / 2);
       const rad = Math.hypot(x, y);
       const ang = Math.atan2(y, x);
-      const face = rad < 0.84 ? 0.35 + 0.45 * Math.cos(rad * 3.4) : 0.06;
-      const eyeL = Math.exp(-(((x + 0.32) ** 2) * 38 + ((y + 0.2) ** 2) * 52));
-      const eyeR = Math.exp(-(((x - 0.32) ** 2) * 38 + ((y + 0.2) ** 2) * 52));
-      const smile = Math.exp(-(((rad - 0.45) ** 2) * 90)) * (y > 0.12 ? 1 : 0);
-      const petals = 0.18 * Math.cos(6 * ang) * Math.exp(-((rad - 0.75) ** 2) * 18);
-      return Math.max(0, Math.min(1, face + 0.65 * (eyeL + eyeR) + 0.5 * smile + petals));
+      const iris = Math.exp(-((rad - 0.44) ** 2) * 32) * (0.65 + 0.35 * Math.cos(8 * ang));
+      const pupil = Math.exp(-(rad * rad) * 26);
+      const aura = 0.45 * Math.exp(-((rad - 0.78) ** 2) * 24) * (0.6 + 0.4 * Math.sin(3 * ang + rad * 4));
+      const diag = 0.25 * Math.exp(-((x * 0.6 + y * 0.8) ** 2) * 14);
+      return Math.max(0.03, Math.min(1, 0.08 + 0.72 * iris + 0.52 * pupil + aura + diag));
     })
   );
   const svdComp = computeSVD(matComp);
-  const compFrames = [1, 2, 3, 5, 8, 13, 20, 28].map(k => ({
-    k,
-    mat: rankKApproximation(svdComp, k)
-  }));
+  const compLevels = [1, 2, 3, 4, 6, 9, 14, 22, 34];
+  const compMats = compLevels.map(k => ({ k, mat: rankK(svdComp, k) }));
 
-  // Scene 5: 28x28 Clean Rank-3 Signal + Heavy Noise for Denoising
-  const N5 = 28;
-  const rng5 = mulberry32(42);
-  const matClean = Array.from({ length: N5 }, (_, r) =>
+  // Scene 5: 34x34 Low-Rank Clean Wave + Gaussian Noise
+  const N5 = 34;
+  const rng5 = mulberry32(99);
+  const matWaveClean = Array.from({ length: N5 }, (_, r) =>
     Float64Array.from({ length: N5 }, (_, c) => {
       const x = (c - (N5 - 1) / 2) / (N5 / 2);
       const y = (r - (N5 - 1) / 2) / (N5 / 2);
-      const w1 = 0.42 * Math.sin(x * 3.2) * Math.cos(y * 3.2);
-      const w2 = 0.35 * Math.exp(-(x * x + y * y) * 3.5);
-      const w3 = 0.28 * Math.cos((x + y) * 2.5);
-      return 0.5 + w1 + w2 + w3;
+      const a = 0.36 * Math.sin(x * 3.1) * Math.cos(y * 2.8);
+      const b = 0.34 * Math.exp(-(x * x + y * y) * 3.2);
+      const d = 0.26 * Math.cos((x - y) * 2.6);
+      return 0.48 + a + b + d;
     })
   );
-  const matNoisy = matClean.map(row =>
-    Float64Array.from(row, v => v + (rng5() + rng5() - 1) * 0.42)
+  const matWaveNoisy = matWaveClean.map(row =>
+    Float64Array.from(row, v => v + (rng5() + rng5() + rng5() - 1.5) * 0.36)
   );
-  const svdNoisy = computeSVD(matNoisy);
-  const matDenoised = rankKApproximation(svdNoisy, 3);
+  const svdWave = computeSVD(matWaveNoisy);
+  const matWaveDenoised = rankK(svdWave, 3);
 
-  // Scene 6: 3D Correlated Cloud for PCA
-  const rng6 = mulberry32(1337);
-  const pcaPoints = [];
-  for (let i = 0; i < 120; i++) {
-    // Box-Muller approx
-    const u1 = (rng6() + rng6() + rng6() - 1.5) * 1.4;
+  // Scene 6: 160 3D Points along an Oblique 2D Plane for PCA
+  const rng6 = mulberry32(2026);
+  const pcaCloud = [];
+  for (let i = 0; i < 160; i++) {
+    const cluster = i % 2 === 0 ? 0.55 : -0.55;
+    const u1 = cluster + (rng6() + rng6() + rng6() - 1.5) * 0.95;
     const u2 = (rng6() + rng6() + rng6() - 1.5) * 0.72;
     const u3 = (rng6() + rng6() + rng6() - 1.5) * 0.24;
-    // Rotate into an oblique 3D basis
-    const x = 0.78 * u1 - 0.48 * u2 + 0.40 * u3;
-    const y = 0.52 * u1 + 0.85 * u2 - 0.08 * u3;
-    const z = -0.35 * u1 + 0.21 * u2 + 0.91 * u3;
-    pcaPoints.push({ u1, u2, u3, x, y, z, hue: (u1 + 2) * 0.25 });
+    // Oblique orthonormal frame
+    const x = 0.76 * u1 - 0.50 * u2 + 0.41 * u3;
+    const y = 0.54 * u1 + 0.84 * u2 - 0.06 * u3;
+    const z = -0.36 * u1 + 0.20 * u2 + 0.91 * u3;
+    pcaCloud.push({ u1, u2, u3, x, y, z, grp: i % 2 });
   }
 
+  // Ambient dust particles for subtle cinema atmosphere
+  const rngDust = mulberry32(7);
+  const dust = Array.from({ length: 48 }, () => ({
+    x: rngDust(), y: rngDust(), r: 0.7 + rngDust() * 1.4,
+    vx: (rngDust() - 0.5) * 0.008, vy: (rngDust() - 0.5) * 0.008,
+    a: 0.08 + rngDust() * 0.16
+  }));
+
   // =========================================================================
-  // 3. SCENE DEFINITIONS & TIMELINE
+  // 3. CHAPTER TIMELINE
   // =========================================================================
-  const SCENES = [
-    { id: 'intro',   pill: '00  A = UΣVᵀ',       title: 'A = U Σ Vᵀ',          sub: 'THE UNIVERSAL DECOMPOSITION', dur: 4.0,  type: 'INTRO' },
-    { id: 'geom',    pill: '01  Geometry',       title: 'ROTATE · STRETCH · ROTATE', sub: 'THEORY — LINEAR GEOMETRY',    dur: 8.5,  type: 'THEORY' },
-    { id: 'rank1',   pill: '02  Rank-1 Layers',  title: '∑ σᵢ uᵢ vᵢᵀ',           sub: 'THEORY — OUTER PRODUCT SUM',  dur: 8.0,  type: 'THEORY' },
-    { id: 'subsp',   pill: '03  Subspaces & A⁺', title: '4 SUBSPACES & A⁺',      sub: 'THEORY — PSEUDOINVERSE',      dur: 8.5,  type: 'THEORY' },
-    { id: 'comp',    pill: '04  Compression',    title: 'LOW-RANK APPROXIMATION',sub: 'APPLIED — COMPRESSION',       dur: 8.5,  type: 'APPLIED' },
-    { id: 'denoise', pill: '05  Denoising',      title: 'SPECTRAL THRESHOLDING', sub: 'APPLIED — DENOISING',         dur: 7.5,  type: 'APPLIED' },
-    { id: 'pca',     pill: '06  PCA / Latent',   title: 'DIMENSIONALITY REDUCTION', sub: 'APPLIED — PCA & FEATURES', dur: 9.0,  type: 'APPLIED' },
+  const CHAPTERS = [
+    { id: 'intro',   pill: '00  Prelude',       kicker: 'THEOREM',  title: '𝐴 = 𝑈 Σ 𝑉ᵀ',               dur: 4.5 },
+    { id: 'geom',    pill: '01  Geometry',      kicker: 'THEORY',   title: 'Rotate · Stretch · Rotate', dur: 9.0 },
+    { id: 'rank1',   pill: '02  Rank-1 Stack',  kicker: 'THEORY',   title: '∑ 𝜎ᵢ 𝑢ᵢ 𝑣ᵢᵀ',             dur: 8.5 },
+    { id: 'subsp',   pill: '03  Subspaces & A⁺',kicker: 'THEORY',   title: 'Four Subspaces & 𝐴⁺',       dur: 9.5 },
+    { id: 'comp',    pill: '04  Compression',   kicker: 'APPLIED',  title: 'Low-Rank Approximation',    dur: 9.0 },
+    { id: 'denoise', pill: '05  Denoising',     kicker: 'APPLIED',  title: 'Spectral Thresholding',     dur: 8.5 },
+    { id: 'pca',     pill: '06  Latent PCA',    kicker: 'APPLIED',  title: 'Principal Subspace',        dur: 9.5 },
+    { id: 'outro',   pill: '07  Synthesis',     kicker: 'FINALE',   title: '𝐴 = 𝑈 Σ 𝑉ᵀ',               dur: 3.5 },
   ];
-  let acc = 0;
-  for (const s of SCENES) {
-    s.start = acc;
-    acc += s.dur;
-    s.end = acc;
-  }
-  const TOTAL_DUR = acc;
+  let totalT = 0;
+  for (const ch of CHAPTERS) { ch.start = totalT; totalT += ch.dur; ch.end = totalT; }
 
   // =========================================================================
-  // 4. MATH & EASING HELPERS
+  // 4. MATH, EASING & TYPOGRAPHY HELPERS
   // =========================================================================
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
-  const easeOut = (t) => 1 - Math.pow(1 - clamp(t), 3);
-  const easeInOut = (t) => {
+  const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+  const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+  const easeInOut = t => {
     t = clamp(t);
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   };
   const seg = (t, a, b) => smooth(clamp((t - a) / (b - a)));
 
-  function colorHeat(v) {
-    // Deep navy -> electric cyan -> luminous amber/white
+  function heatColor(v) {
     v = clamp(v, 0, 1);
+    // Deep sapphire -> electric cyan -> warm champagne gold
     if (v < 0.5) {
       const k = v * 2;
-      const r = Math.round(lerp(12, 34, k));
-      const g = Math.round(lerp(18, 175, k));
-      const b = Math.round(lerp(42, 235, k));
-      return `rgb(${r},${g},${b})`;
-    } else {
-      const k = (v - 0.5) * 2;
-      const r = Math.round(lerp(34, 253, k));
-      const g = Math.round(lerp(175, 224, k));
-      const b = Math.round(lerp(235, 130, k));
-      return `rgb(${r},${g},${b})`;
+      return `rgb(${Math.round(lerp(9, 38, k))},${Math.round(lerp(15, 168, k))},${Math.round(lerp(36, 238, k))})`;
     }
+    const k = (v - 0.5) * 2;
+    return `rgb(${Math.round(lerp(38, 253, k))},${Math.round(lerp(168, 224, k))},${Math.round(lerp(238, 128, k))})`;
   }
 
-  function colorSigned(v) {
-    // Negative = rose/coral, zero = dark slate, positive = cyan/emerald
-    const mag = clamp(Math.abs(v) * 1.4, 0, 1);
-    if (v >= 0) {
-      return `rgba(56, 189, 248, ${0.1 + 0.88 * mag})`;
-    } else {
-      return `rgba(251, 113, 133, ${0.1 + 0.88 * mag})`;
-    }
+  function signedColor(v) {
+    const a = clamp(0.12 + Math.abs(v) * 1.1, 0, 0.96);
+    return v >= 0 ? `rgba(56, 189, 248, ${a})` : `rgba(251, 113, 133, ${a})`;
   }
 
-  // =========================================================================
-  // 5. CANVAS DRAWING PRIMITIVES
-  // =========================================================================
-  function drawArrow(ctx, x1, y1, x2, y2, color, width = 2.5, head = 9, glow = 0) {
+  const SANS = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif';
+  const SERIF = '"Georgia", "Times New Roman", serif';
+
+  function drawGlassCard(ctx, x, y, w, h, r, strokeCol = 'rgba(148,163,184,0.22)', fillCol = 'rgba(10, 15, 29, 0.72)', glowCol = null) {
+    ctx.save();
+    if (glowCol) { ctx.shadowColor = glowCol; ctx.shadowBlur = 22; }
+    ctx.fillStyle = fillCol;
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPill(ctx, text, cx, cy, col, active = true) {
+    ctx.save();
+    ctx.font = `600 11.5px ${SANS}`;
+    const w = ctx.measureText(text).width + 24;
+    const h = 25;
+    ctx.fillStyle = active ? 'rgba(10, 15, 29, 0.9)' : 'rgba(10, 15, 29, 0.45)';
+    ctx.strokeStyle = active ? col : 'rgba(148,163,184,0.18)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 999);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = active ? col : '#64748b';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, cy + 0.5);
+    ctx.restore();
+  }
+
+  function drawArrow(ctx, x1, y1, x2, y2, col, lw = 2.4, head = 9, glow = 0) {
     const dx = x2 - x1, dy = y2 - y1;
-    const len = Math.hypot(dx, dy);
-    if (len < 2) return;
+    if (Math.hypot(dx, dy) < 2) return;
     const ang = Math.atan2(dy, dx);
     ctx.save();
-    if (glow > 0) {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = glow;
-    }
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = width;
+    if (glow > 0) { ctx.shadowColor = col; ctx.shadowBlur = glow; }
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = lw;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x1, y1);
-    ctx.lineTo(x2 - Math.cos(ang) * head * 0.65, y2 - Math.sin(ang) * head * 0.65);
+    ctx.lineTo(x2 - Math.cos(ang) * head * 0.6, y2 - Math.sin(ang) * head * 0.6);
     ctx.stroke();
-
     ctx.beginPath();
     ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - head * Math.cos(ang - 0.42), y2 - head * Math.sin(ang - 0.42));
-    ctx.lineTo(x2 - head * Math.cos(ang + 0.42), y2 - head * Math.sin(ang + 0.42));
+    ctx.lineTo(x2 - head * Math.cos(ang - 0.38), y2 - head * Math.sin(ang - 0.38));
+    ctx.lineTo(x2 - head * Math.cos(ang + 0.38), y2 - head * Math.sin(ang + 0.38));
     ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
 
-  function drawGrid(ctx, cx, cy, size, step, alpha = 0.08) {
-    ctx.save();
-    ctx.strokeStyle = `rgba(148, 163, 184, ${alpha})`;
-    ctx.lineWidth = 1;
-    for (let d = -size; d <= size; d += step) {
-      ctx.beginPath(); ctx.moveTo(cx + d, cy - size); ctx.lineTo(cx + d, cy + size); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx - size, cy + d); ctx.lineTo(cx + size, cy + d); ctx.stroke();
-    }
-    ctx.strokeStyle = `rgba(148, 163, 184, ${alpha * 2.2})`;
-    ctx.beginPath(); ctx.moveTo(cx - size, cy); ctx.lineTo(cx + size, cy); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, cy - size); ctx.lineTo(cx, cy + size); ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawMatrixGrid(ctx, mat, x, y, w, h, signed = false, alpha = 1) {
-    const rows = mat.length;
-    const cols = mat[0].length;
-    const cw = w / cols;
-    const ch = h / rows;
+  function drawHeatmap(ctx, mat, x, y, w, h, signed = false, alpha = 1) {
+    const R = mat.length, C = mat[0].length;
+    const cw = w / C, ch = h / R;
     ctx.save();
     ctx.globalAlpha = alpha;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const val = mat[r][c];
-        ctx.fillStyle = signed ? colorSigned(val) : colorHeat(val);
-        ctx.fillRect(x + c * cw, y + r * ch, cw + 0.45, ch + 0.45);
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 6);
+    ctx.clip();
+    for (let r = 0; r < R; r++) {
+      for (let c = 0; c < C; c++) {
+        ctx.fillStyle = signed ? signedColor(mat[r][c]) : heatColor(mat[r][c]);
+        ctx.fillRect(x + c * cw, y + r * ch, cw + 0.55, ch + 0.55);
       }
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(x, y, w, h);
     ctx.restore();
-  }
-
-  function drawBadge(ctx, text, x, y, bg, border, fg) {
     ctx.save();
-    ctx.font = '600 12px "Inter", system-ui, sans-serif';
-    const padX = 12;
-    const w = ctx.measureText(text).width + padX * 2;
-    const h = 26;
-    ctx.fillStyle = bg;
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.2)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(x - w / 2, y - h / 2, w, h, 999);
-    ctx.fill();
+    ctx.roundRect(x, y, w, h, 6);
     ctx.stroke();
-    ctx.fillStyle = fg;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y + 0.5);
     ctx.restore();
   }
 
   // =========================================================================
-  // 6. INDIVIDUAL SCENE RENDERERS
+  // 5. SCENE RENDERERS
   // =========================================================================
 
-  // --- SCENE 0: INTRO ---
-  function renderIntro(ctx, W, H, p) {
-    const cx = W / 2, cy = H / 2 - 14;
-    const scale = Math.min(W, H) / 720;
+  // --- 00: PRELUDE ---
+  function sceneIntro(ctx, W, H, p) {
+    const s = Math.min(W, H) / 740;
+    const cx = W * 0.5, cy = H * 0.51;
+    const split = easeInOut(clamp((p - 0.16) / 0.48));
+    const entry = easeOut(clamp(p * 2.8));
 
-    // Orbiting singular particles
-    const ringR = 190 * scale * easeOut(p * 1.4);
-    for (let i = 0; i < 42; i++) {
-      const a = (i / 42) * Math.PI * 2 + p * 1.4;
-      const rx = cx + Math.cos(a) * ringR * 1.35;
-      const ry = cy + Math.sin(a) * ringR * 0.62;
-      const alpha = (0.25 + 0.55 * Math.sin(a + p * 6)) * smooth(p * 3);
-      ctx.fillStyle = i % 3 === 0 ? `rgba(56,189,248,${alpha})` : i % 3 === 1 ? `rgba(167,139,250,${alpha})` : `rgba(251,191,36,${alpha})`;
+    // Luminous elliptical orbital rings
+    ctx.save();
+    ctx.globalAlpha = entry * 0.45;
+    for (let r = 0; r < 2; r++) {
+      ctx.strokeStyle = r === 0 ? 'rgba(56,189,248,0.28)' : 'rgba(251,191,36,0.22)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(rx, ry, 2.6 * scale, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.ellipse(cx, cy, (220 + r * 42) * s, (72 + r * 20) * s, (r === 0 ? -0.18 : 0.14) + p * 0.25, 0, Math.PI * 2);
+      ctx.stroke();
     }
+    ctx.restore();
 
-    // Matrix Block A -> U * Sigma * V^T
-    const split = easeInOut(clamp((p - 0.18) / 0.45));
-    const blockH = 126 * scale;
-    const blockW = 104 * scale;
-
-    const blocks = [
-      { label: 'A',  x: cx - split * 215 * scale, w: blockW, h: blockH, col: '#e2e8f0', glow: 'rgba(226,232,240,0.2)', alpha: 1 },
-      { label: 'U',  x: cx - split * 52 * scale,  w: blockW * 0.86, h: blockH, col: '#38bdf8', glow: 'rgba(56,189,248,0.35)', alpha: split },
-      { label: 'Σ',  x: cx + split * 62 * scale,  w: blockW * 0.82, h: blockH * 0.82, col: '#fbbf24', glow: 'rgba(251,191,36,0.35)', alpha: split },
-      { label: 'Vᵀ', x: cx + split * 182 * scale, w: blockW * 0.96, h: blockH * 0.82, col: '#a78bfa', glow: 'rgba(167,139,250,0.35)', alpha: split },
+    const h = 132 * s, w = 102 * s;
+    const plates = [
+      { sym: 'A',  sub: 'm × n', x: cx - split * 214 * s, w: w,        h: h,        col: '#f1f5f9', glow: 'rgba(241,245,249,0.16)', a: 1 },
+      { sym: 'U',  sub: 'm × r', x: cx - split * 48 * s,  w: w * 0.88, h: h,        col: '#38bdf8', glow: 'rgba(56,189,248,0.28)',  a: split },
+      { sym: 'Σ',  sub: 'r × r', x: cx + split * 66 * s,  w: w * 0.82, h: h * 0.82, col: '#fbbf24', glow: 'rgba(251,191,36,0.28)',  a: split },
+      { sym: 'Vᵀ', sub: 'r × n', x: cx + split * 184 * s, w: w * 0.96, h: h * 0.82, col: '#a78bfa', glow: 'rgba(167,139,250,0.28)', a: split },
     ];
 
-    for (const b of blocks) {
-      if (b.alpha <= 0.02) continue;
+    for (const pl of plates) {
+      if (pl.a < 0.02) continue;
       ctx.save();
-      ctx.globalAlpha = b.alpha * smooth(p * 3.2);
-      ctx.shadowColor = b.glow;
-      ctx.shadowBlur = 24;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-      ctx.strokeStyle = b.col;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(b.x - b.w / 2, cy - b.h / 2, b.w, b.h, 12 * scale);
-      ctx.fill();
-      ctx.stroke();
+      ctx.globalAlpha = pl.a * entry;
+      drawGlassCard(ctx, pl.x - pl.w / 2, cy - pl.h / 2, pl.w, pl.h, 14 * s, pl.col, 'rgba(10,15,29,0.82)', pl.glow);
 
-      // Subtle diagonal on Sigma
-      if (b.label === 'Σ') {
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-        ctx.lineWidth = 3 * scale;
-        ctx.beginPath();
-        ctx.moveTo(b.x - b.w * 0.3, cy - b.h * 0.3);
-        ctx.lineTo(b.x + b.w * 0.25, cy + b.h * 0.25);
-        ctx.stroke();
+      // Subtle internal matrix texture
+      ctx.strokeStyle = pl.col;
+      ctx.globalAlpha = pl.a * entry * 0.22;
+      ctx.lineWidth = 1.5 * s;
+      if (pl.sym === 'Σ') {
+        for (let i = 0; i < 4; i++) {
+          const d = (i - 1.5) * 16 * s;
+          ctx.beginPath(); ctx.arc(pl.x + d, cy + d, (4.2 - i * 0.7) * s, 0, Math.PI * 2); ctx.fillStyle = '#fbbf24'; ctx.fill();
+        }
+      } else if (pl.sym === 'U' || pl.sym === 'Vᵀ') {
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          if (pl.sym === 'U') {
+            ctx.moveTo(pl.x + i * 18 * s, cy - pl.h * 0.34);
+            ctx.lineTo(pl.x + i * 18 * s, cy + pl.h * 0.34);
+          } else {
+            ctx.moveTo(pl.x - pl.w * 0.34, cy + i * 16 * s);
+            ctx.lineTo(pl.x + pl.w * 0.34, cy + i * 16 * s);
+          }
+          ctx.stroke();
+        }
       }
 
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = b.col;
-      ctx.font = `700 ${Math.round(34 * scale)}px "Inter", system-ui, sans-serif`;
+      ctx.globalAlpha = pl.a * entry;
+      ctx.fillStyle = pl.col;
+      ctx.font = `italic 700 ${Math.round(34 * s)}px ${SERIF}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(b.label, b.x, cy + 2);
+      ctx.fillText(pl.sym, pl.x, cy - 2 * s);
+
+      ctx.fillStyle = 'rgba(148,163,184,0.75)';
+      ctx.font = `600 ${Math.round(10.5 * s)}px ${SANS}`;
+      ctx.fillText(pl.sub, pl.x, cy + pl.h * 0.5 + 16 * s);
       ctx.restore();
     }
 
-    if (split > 0.2) {
+    if (split > 0.25) {
       ctx.save();
-      ctx.globalAlpha = split;
+      ctx.globalAlpha = split * entry;
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${Math.round(28 * scale)}px system-ui`;
+      ctx.font = `500 ${Math.round(26 * s)}px ${SANS}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('=', cx - split * 134 * scale, cy);
+      ctx.fillText('=', cx - split * 130 * s, cy);
       ctx.restore();
     }
   }
 
-  // --- SCENE 1: GEOMETRY OF SVD (Rotate -> Stretch -> Rotate) ---
-  function renderGeometry(ctx, W, H, p) {
-    const scale = Math.min(W, H) / 700;
-    const cx = W * 0.5, cy = H * 0.52;
-    const R = 105 * scale;
+  // --- 01: LINEAR GEOMETRY ---
+  function sceneGeometry(ctx, W, H, p) {
+    const s = Math.min(W, H) / 720;
+    const cx = W * 0.5, cy = H * 0.50;
+    const R = 108 * s;
 
-    drawGrid(ctx, cx, cy, 240 * scale, 48 * scale, 0.08);
-
-    // Exact 2x2 SVD parameters:
-    // Step 1: V^T rotates by thetaV
-    // Step 2: Sigma stretches by (s1, s2)
-    // Step 3: U rotates by thetaU
-    const tV = seg(p, 0.14, 0.36);
-    const tS = seg(p, 0.40, 0.64);
-    const tU = seg(p, 0.68, 0.90);
-
-    const thetaV = tV * (-0.65); // -37 deg
-    const s1 = lerp(1.0, 1.78, tS);
-    const s2 = lerp(1.0, 0.52, tS);
-    const thetaU = tU * 0.58;    // +33 deg
-
-    function applySVD(px, py) {
-      // 1. V^T rotation
-      const c1 = Math.cos(thetaV), si1 = Math.sin(thetaV);
-      let x1 = c1 * px - si1 * py;
-      let y1 = si1 * px + c1 * py;
-      // 2. Sigma stretch
-      x1 *= s1;
-      y1 *= s2;
-      // 3. U rotation
-      const c2 = Math.cos(thetaU), si2 = Math.sin(thetaU);
-      return [c2 * x1 - si2 * y1, si2 * x1 + c2 * y1];
-    }
-
-    // Draw ghost original unit circle
+    // Fine coordinate grid
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-    ctx.setLineDash([5, 5]);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(148,163,184,0.07)';
+    ctx.lineWidth = 1;
+    const lim = 230 * s, step = 46 * s;
+    for (let d = -lim; d <= lim; d += step) {
+      ctx.beginPath(); ctx.moveTo(cx + d, cy - lim); ctx.lineTo(cx + d, cy + lim); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - lim, cy + d); ctx.lineTo(cx + lim, cy + d); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+    ctx.beginPath(); ctx.moveTo(cx - lim, cy); ctx.lineTo(cx + lim, cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy - lim); ctx.lineTo(cx, cy + lim); ctx.stroke();
     ctx.restore();
 
-    // Draw transformed circle/ellipse + interior radial spokes
-    const pts = 72;
+    const tV = seg(p, 0.12, 0.35);
+    const tS = seg(p, 0.40, 0.64);
+    const tU = seg(p, 0.69, 0.92);
+
+    const angV = tV * (-0.64);
+    const s1 = lerp(1.0, 1.82, tS);
+    const s2 = lerp(1.0, 0.50, tS);
+    const angU = tU * 0.56;
+
+    const xform = (px, py, stage = 3) => {
+      let x = px, y = py;
+      if (stage >= 1) {
+        const c = Math.cos(angV), si = Math.sin(angV);
+        [x, y] = [c * x - si * y, si * x + c * y];
+      }
+      if (stage >= 2) { x *= s1; y *= s2; }
+      if (stage >= 3) {
+        const c = Math.cos(angU), si = Math.sin(angU);
+        [x, y] = [c * x - si * y, si * x + c * y];
+      }
+      return [x, y];
+    };
+
+    // Ghost unit circle
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    ctx.setLineDash([4, 5]);
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Ghost stretched ellipse (visible once U begins rotating)
+    if (tU > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(251, 191, 36, ${tU * 0.24})`;
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 72; i++) {
+        const a = (i / 72) * Math.PI * 2;
+        const [gx, gy] = xform(Math.cos(a), Math.sin(a), 2);
+        if (i === 0) ctx.moveTo(cx + gx * R, cy - gy * R);
+        else ctx.lineTo(cx + gx * R, cy - gy * R);
+      }
+      ctx.closePath(); ctx.stroke(); ctx.restore();
+    }
+
+    // Active deformed ellipse
     ctx.save();
     ctx.beginPath();
-    for (let i = 0; i <= pts; i++) {
-      const a = (i / pts) * Math.PI * 2;
-      const [tx, ty] = applySVD(Math.cos(a), Math.sin(a));
+    for (let i = 0; i <= 84; i++) {
+      const a = (i / 84) * Math.PI * 2;
+      const [tx, ty] = xform(Math.cos(a), Math.sin(a), 3);
       if (i === 0) ctx.moveTo(cx + tx * R, cy - ty * R);
       else ctx.lineTo(cx + tx * R, cy - ty * R);
     }
     ctx.closePath();
-    const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R * 1.8);
+    const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R * 1.9);
     grad.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
-    grad.addColorStop(1, 'rgba(167, 139, 250, 0.05)');
+    grad.addColorStop(1, 'rgba(167, 139, 250, 0.04)');
     ctx.fillStyle = grad;
     ctx.fill();
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+    ctx.shadowBlur = 16;
     ctx.strokeStyle = '#38bdf8';
-    ctx.shadowColor = 'rgba(56, 189, 248, 0.55)';
-    ctx.shadowBlur = 14;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.restore();
 
-    // Subtle interior lattice spokes
+    // Inner concentric contour + spokes
     ctx.save();
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.14)';
+    ctx.strokeStyle = 'rgba(226,232,240,0.12)';
     ctx.lineWidth = 1;
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const [tx, ty] = applySVD(Math.cos(a), Math.sin(a));
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + tx * R, cy - ty * R);
-      ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      const [tx, ty] = xform(0.5 * Math.cos(a), 0.5 * Math.sin(a), 3);
+      if (i === 0) ctx.moveTo(cx + tx * R, cy - ty * R);
+      else ctx.lineTo(cx + tx * R, cy - ty * R);
+    }
+    ctx.closePath(); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const [tx, ty] = xform(Math.cos(a), Math.sin(a), 3);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + tx * R, cy - ty * R); ctx.stroke();
     }
     ctx.restore();
 
-    // Principal singular vectors (aligned with V^T so they become the ellipse axes!)
-    const v1Base = [Math.cos(0.65), Math.sin(0.65)];
-    const v2Base = [-Math.sin(0.65), Math.cos(0.65)];
-    const [e1x, e1y] = applySVD(v1Base[0], v1Base[1]);
-    const [e2x, e2y] = applySVD(v2Base[0], v2Base[1]);
+    // Right singular basis (v1, v2) aligned to become ellipse semi-axes
+    const v1 = [Math.cos(0.64), Math.sin(0.64)];
+    const v2 = [-Math.sin(0.64), Math.cos(0.64)];
+    const [e1x, e1y] = xform(v1[0], v1[1], 3);
+    const [e2x, e2y] = xform(v2[0], v2[1], 3);
 
-    drawArrow(ctx, cx, cy, cx + e1x * R, cy - e1y * R, '#fbbf24', 3.2, 11, 10);
-    drawArrow(ctx, cx, cy, cx + e2x * R, cy - e2y * R, '#fb7185', 3.2, 11, 10);
+    // Rotation arc indicator for V^T or U
+    if (tV > 0.04 && tV < 0.98) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 0.42, -0.64, -0.64 - angV, angV > 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (tU > 0.04 && tU < 0.98) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 0.42, -angU, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Axis labels
+    drawArrow(ctx, cx, cy, cx + e1x * R, cy - e1y * R, '#fbbf24', 3.0, 11, 10);
+    drawArrow(ctx, cx, cy, cx + e2x * R, cy - e2y * R, '#fb7185', 3.0, 11, 10);
+
     ctx.save();
-    ctx.font = `700 ${Math.round(14 * scale)}px "Inter", system-ui`;
+    ctx.font = `italic 700 ${Math.round(15 * s)}px ${SERIF}`;
     ctx.fillStyle = '#fbbf24';
-    ctx.fillText(tS > 0.5 ? 'σ₁ u₁' : 'v₁', cx + e1x * R * 1.12, cy - e1y * R * 1.12);
+    ctx.fillText(tS > 0.45 ? 'σ₁ u₁' : 'v₁', cx + e1x * R * 1.12, cy - e1y * R * 1.12);
     ctx.fillStyle = '#fb7185';
-    ctx.fillText(tS > 0.5 ? 'σ₂ u₂' : 'v₂', cx + e2x * R * 1.16, cy - e2y * R * 1.16);
+    ctx.fillText(tS > 0.45 ? 'σ₂ u₂' : 'v₂', cx + e2x * R * 1.18, cy - e2y * R * 1.18);
     ctx.restore();
 
-    // Pipeline indicator pills at bottom-center above controls
-    const stepY = H * 0.80;
-    const stages = [
-      { label: 'Vᵀ  Rotate', active: tV > 0.05 && tS < 0.15, done: tV >= 0.95, col: '#a78bfa' },
-      { label: 'Σ  Stretch', active: tS > 0.05 && tU < 0.15, done: tS >= 0.95, col: '#fbbf24' },
-      { label: 'U  Rotate',  active: tU > 0.05,              done: tU >= 0.95, col: '#38bdf8' },
+    // Stage stepper pills
+    const py = H * 0.80;
+    const steps = [
+      { txt: 'Vᵀ  Rotate', on: tV > 0.04, col: '#a78bfa' },
+      { txt: 'Σ  Stretch', on: tS > 0.04, col: '#fbbf24' },
+      { txt: 'U  Rotate',  on: tU > 0.04, col: '#38bdf8' },
     ];
-    stages.forEach((st, idx) => {
-      const sx = cx + (idx - 1) * 146 * scale;
-      const on = st.active || st.done;
-      drawBadge(
-        ctx, st.label, sx, stepY,
-        on ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.45)',
-        on ? st.col : 'rgba(148, 163, 184, 0.2)',
-        on ? st.col : '#64748b'
-      );
-      if (idx < 2) {
-        ctx.fillStyle = 'rgba(148,163,184,0.35)';
-        ctx.font = '600 14px system-ui';
+    steps.forEach((st, i) => {
+      const sx = cx + (i - 1) * 144 * s;
+      drawPill(ctx, st.txt, sx, py, st.col, st.on);
+      if (i < 2) {
+        ctx.fillStyle = 'rgba(148,163,184,0.38)';
+        ctx.font = `600 13px ${SANS}`;
         ctx.textAlign = 'center';
-        ctx.fillText('→', sx + 73 * scale, stepY + 4);
+        ctx.fillText('→', sx + 72 * s, py + 4);
       }
     });
   }
 
-  // --- SCENE 2: RANK-1 OUTER PRODUCT DECOMPOSITION ---
-  function renderRank1(ctx, W, H, p) {
-    const scale = Math.min(W, H) / 720;
-    const cy = H * 0.53;
-    const matSize = 112 * scale;
+  // --- 02: ISOMETRIC RANK-1 OUTER PRODUCT STACK ---
+  function sceneRank1(ctx, W, H, p) {
+    const s = Math.min(W, H) / 740;
+    const leftX = W * 0.22;
+    const isoX = W * 0.56;
+    const rightX = W * 0.84;
+    const cy = H * 0.51;
 
-    // Left: Full Matrix A; Middle: Sum of 3 Rank-1 outer product layers; Right: Spectrum bars
-    const leftX = W * 0.21;
-    const midX = W * 0.52;
-    const rightX = W * 0.81;
+    // Left: Full Matrix A
+    const matS = 128 * s;
+    drawHeatmap(ctx, matIso, leftX - matS / 2, cy - matS / 2, matS, matS, false, 1);
+    drawPill(ctx, 'A', leftX, cy + matS * 0.72, '#f1f5f9', true);
 
-    const explode = seg(p, 0.12, 0.36) * (1 - seg(p, 0.78, 0.96));
-    const showLayers = smooth(clamp(p * 3.5));
-
-    // Left: Original A
-    drawMatrixGrid(ctx, matRank1, leftX - matSize / 2, cy - matSize / 2, matSize, matSize, false, showLayers);
-    drawBadge(ctx, 'A', leftX, cy + matSize * 0.72, 'rgba(15,23,42,0.85)', 'rgba(226,232,240,0.4)', '#e2e8f0');
-
-    // Equals sign
     ctx.save();
     ctx.fillStyle = '#94a3b8';
-    ctx.font = `700 ${Math.round(24 * scale)}px system-ui`;
+    ctx.font = `500 ${Math.round(24 * s)}px ${SANS}`;
     ctx.textAlign = 'center';
-    ctx.fillText('=', (leftX + midX) * 0.5 - 24 * scale, cy + 6);
+    ctx.fillText('=', (leftX + isoX) * 0.5 - 32 * s, cy + 6);
     ctx.restore();
 
-    // Middle: 3 Stacked/Exploded Rank-1 Matrices (sigma_k u_k v_k^T)
-    const offsets = [-1, 0, 1];
-    const layerSize = 96 * scale;
-    for (let k = 0; k < 3; k++) {
-      const appear = seg(p, 0.15 + k * 0.14, 0.32 + k * 0.14);
-      const lx = midX + offsets[k] * explode * 95 * scale;
-      const ly = cy + offsets[k] * explode * 36 * scale;
-      // Draw outer product vectors u_k (left) and v_k^T (top) when exploded
-      if (explode > 0.25 && appear > 0.2) {
-        const vecAlpha = explode * appear * 0.9;
-        ctx.save();
-        ctx.globalAlpha = vecAlpha;
-        // u_k vertical strip
-        const stripW = 7 * scale;
-        const cw = layerSize / N2;
-        for (let r = 0; r < N2; r++) {
-          ctx.fillStyle = colorSigned(svdRank1.U[r][k] * 2.5);
-          ctx.fillRect(lx - layerSize / 2 - 12 * scale, ly - layerSize / 2 + r * cw, stripW, cw + 0.4);
-          ctx.fillStyle = colorSigned(svdRank1.V[r][k] * 2.5);
-          ctx.fillRect(lx - layerSize / 2 + r * cw, ly - layerSize / 2 - 12 * scale, cw + 0.4, stripW);
-        }
-        ctx.restore();
-      }
-      drawMatrixGrid(ctx, rank1Layers[k], lx - layerSize / 2, ly - layerSize / 2, layerSize, layerSize, true, appear * (0.45 + 0.55 * explode + (1 - explode) * 0.45));
+    // Center: Isometric 2.5D Stack of Rank-1 Layers (σ_k u_k v_k^T)
+    const spread = (seg(p, 0.08, 0.34)) * (1 - seg(p, 0.80, 0.96) * 0.85);
+    const tileS = 9.5 * s;
+    // Isometric basis vectors
+    const ix = [tileS * 0.92, tileS * 0.34];
+    const iy = [-tileS * 0.92, tileS * 0.34];
 
-      if (explode > 0.4) {
-        ctx.save();
-        ctx.globalAlpha = explode * appear;
-        ctx.fillStyle = '#fbbf24';
-        ctx.font = `600 ${Math.round(12 * scale)}px system-ui`;
-        ctx.textAlign = 'center';
-        ctx.fillText(`σ${k + 1}u${k + 1}v${k + 1}ᵀ`, lx, ly + layerSize / 2 + 18 * scale);
-        ctx.restore();
-      }
-    }
+    for (let k = 2; k >= 0; k--) {
+      const appear = seg(p, 0.08 + (2 - k) * 0.1, 0.28 + (2 - k) * 0.1);
+      if (appear < 0.02) continue;
+      const yOff = (k - 1) * spread * 86 * s;
+      const ox = isoX;
+      const oy = cy - N2 * tileS * 0.34 + yOff;
 
-    // Right: Singular Value Energy Bars
-    const barW = 24 * scale;
-    const maxBarH = 150 * scale;
-    const maxS = svdRank1.S[0];
-    ctx.save();
-    for (let k = 0; k < 6; k++) {
-      const barP = seg(p, 0.2 + k * 0.06, 0.4 + k * 0.06);
-      const bh = (svdRank1.S[k] / maxS) * maxBarH * barP;
-      const bx = rightX - 65 * scale + k * (barW + 8 * scale);
-      const by = cy + maxBarH * 0.45 - bh;
-      const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
-      grad.addColorStop(0, k < 3 ? '#fbbf24' : '#38bdf8');
-      grad.addColorStop(1, 'rgba(56, 189, 248, 0.15)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, barW, bh, 4);
-      ctx.fill();
-
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${Math.round(11 * scale)}px system-ui`;
-      ctx.textAlign = 'center';
-      ctx.fillText(`σ${k + 1}`, bx + barW / 2, cy + maxBarH * 0.45 + 16 * scale);
-    }
-    ctx.restore();
-    drawBadge(ctx, 'σ₁ ≥ σ₂ ≥ …', rightX + 10 * scale, cy + matSize * 0.72, 'rgba(15,23,42,0.85)', 'rgba(251,191,36,0.4)', '#fbbf24');
-  }
-
-  // --- SCENE 3: FOUR FUNDAMENTAL SUBSPACES & PSEUDOINVERSE A^+ ---
-  function renderSubspaces(ctx, W, H, p) {
-    const scale = Math.min(W, H) / 720;
-    const cy = H * 0.53;
-    const domX = W * 0.29;
-    const codX = W * 0.71;
-    const boxW = 190 * scale;
-    const topH = 128 * scale;
-    const botH = 88 * scale;
-    const gap = 14 * scale;
-
-    const fade = smooth(p * 3.5);
-    ctx.save();
-    ctx.globalAlpha = fade;
-
-    // Domain: Row Space (top) + Null Space (bottom)
-    // Codomain: Column Space (top) + Left Null Space (bottom)
-    const boxes = [
-      { x: domX, y: cy - topH / 2 - gap / 2, w: boxW, h: topH, col: '#38bdf8', title: 'ROW SPACE', sub: 'v₁ … vᵣ' },
-      { x: domX, y: cy + botH / 2 + gap / 2, w: boxW, h: botH, col: '#64748b', title: 'NULL SPACE', sub: 'σ = 0' },
-      { x: codX, y: cy - topH / 2 - gap / 2, w: boxW, h: topH, col: '#34d399', title: 'COLUMN SPACE', sub: 'u₁ … uᵣ' },
-      { x: codX, y: cy + botH / 2 + gap / 2, w: boxW, h: botH, col: '#fb7185', title: 'LEFT NULL', sub: 'N(Aᵀ)' },
-    ];
-
-    for (const b of boxes) {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
-      ctx.strokeStyle = b.col;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 14 * scale);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = b.col;
-      ctx.font = `700 ${Math.round(12 * scale)}px "Inter", system-ui`;
-      ctx.textAlign = 'center';
-      ctx.fillText(b.title, b.x, b.y - b.h / 2 + 22 * scale);
-
-      ctx.fillStyle = 'rgba(226,232,240,0.65)';
-      ctx.font = `600 ${Math.round(11 * scale)}px system-ui`;
-      ctx.fillText(b.sub, b.x, b.y + b.h / 2 - 14 * scale);
-    }
-
-    // Forward phase: A maps Row -> Column (with sigma), Null -> 0
-    const fwdP = seg(p, 0.14, 0.50);
-    // Reverse phase: A^+ maps Column -> Row (1/sigma) & projects Left Null orthogonally!
-    const revP = seg(p, 0.54, 0.90);
-
-    // Zero point in middle-bottom
-    const zeroX = W * 0.5, zeroY = cy + botH * 0.55;
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(zeroX, zeroY, 6 * scale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = `700 ${Math.round(13 * scale)}px system-ui`;
-    ctx.textAlign = 'center';
-    ctx.fillText('0', zeroX, zeroY + 20 * scale);
-
-    // Forward animated particles: Row -> Col
-    const rowY = cy - topH / 2 - gap / 2;
-    for (let i = 0; i < 4; i++) {
-      const py = rowY + (i - 1.5) * 18 * scale;
-      // Path arc
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(domX + boxW / 2, py);
-      ctx.bezierCurveTo(W * 0.45, py - 24 * scale, W * 0.55, py - 24 * scale, codX - boxW / 2, py);
-      ctx.stroke();
-
-      if (fwdP > 0 && fwdP < 1) {
-        const t = easeInOut(fwdP);
-        const px = lerp(domX + 20 * scale, codX - 20 * scale, t);
-        const arcY = py - Math.sin(t * Math.PI) * 20 * scale;
-        ctx.fillStyle = '#38bdf8';
-        ctx.shadowColor = '#38bdf8';
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(px, arcY, 4.5 * scale, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      }
-    }
-
-    // Null space crushed to 0
-    const nullY = cy + botH / 2 + gap / 2;
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.4)';
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(domX + boxW / 2, nullY);
-    ctx.lineTo(zeroX - 10 * scale, zeroY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (fwdP > 0.1) {
-      const t = clamp(fwdP * 1.2);
-      const nx = lerp(domX, zeroX, t);
-      const ny = lerp(nullY, zeroY, t);
-      ctx.fillStyle = `rgba(148, 163, 184, ${1 - t * 0.7})`;
-      ctx.beginPath();
-      ctx.arc(nx, ny, (5 - t * 3) * scale, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Center badge A (top) vs A^+ (bottom-mid)
-    if (fwdP > 0.05) {
-      drawBadge(ctx, 'A : × σᵢ', W * 0.5, rowY - 46 * scale, 'rgba(15,23,42,0.9)', '#38bdf8', '#38bdf8');
-    }
-
-    // Reverse phase: Least Squares Orthogonal Projection in Codomain + A^+ back to Row Space!
-    if (revP > 0.01) {
-      // Orthogonal projection from Left Null up into Column Space
-      const projT = clamp(revP * 1.8);
-      const bX = codX + 32 * scale;
-      const bY = nullY;
-      const targetY = rowY + 26 * scale;
-      const curY = lerp(bY, targetY, easeOut(projT));
-
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(bX, bY);
-      ctx.lineTo(bX, targetY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath();
-      ctx.arc(bX, curY, 5 * scale, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Return path A^+ = V Sigma^+ U^T
-      if (revP > 0.25) {
-        const retT = easeInOut(clamp((revP - 0.25) / 0.7));
-        const rx = lerp(codX - 20 * scale, domX + 20 * scale, retT);
-        const ry = rowY + 28 * scale + Math.sin(retT * Math.PI) * 28 * scale;
-
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(codX - boxW / 2, rowY + 26 * scale);
-        ctx.bezierCurveTo(W * 0.55, rowY + 62 * scale, W * 0.45, rowY + 62 * scale, domX + boxW / 2, rowY + 26 * scale);
-        ctx.stroke();
-
-        ctx.fillStyle = '#fbbf24';
-        ctx.shadowColor = '#fbbf24';
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
-        ctx.arc(rx, ry, 5.5 * scale, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        drawBadge(ctx, 'A⁺ = VΣ⁺Uᵀ : ÷ σᵢ', W * 0.5, rowY + 72 * scale, 'rgba(15,23,42,0.92)', '#fbbf24', '#fbbf24');
-      }
-    }
-
-    ctx.restore();
-  }
-
-  // --- SCENE 4: APPLIED — LOW-RANK COMPRESSION ---
-  function renderCompression(ctx, W, H, p) {
-    const scale = Math.min(W, H) / 720;
-    const cy = H * 0.51;
-    const boxSize = 186 * scale;
-
-    const leftX = W * 0.24;
-    const midX = W * 0.50;
-    const rightX = W * 0.76;
-
-    const fade = smooth(p * 3.5);
-
-    // Sweep k through compFrames
-    const idxFloat = clamp((p - 0.1) / 0.8) * (compFrames.length - 1);
-    const frameIdx = Math.min(compFrames.length - 1, Math.floor(idxFloat));
-    const curFrame = compFrames[frameIdx];
-
-    // Left: Original (28 x 28 = 784 values)
-    drawMatrixGrid(ctx, matComp, leftX - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, false, fade);
-    drawBadge(ctx, '100%  (28×28)', leftX, cy + boxSize * 0.65, 'rgba(15,23,42,0.85)', 'rgba(226,232,240,0.35)', '#e2e8f0');
-
-    // Middle: Singular value spectrum with active rank k highlight
-    const specW = 140 * scale;
-    const specH = 150 * scale;
-    const maxS = svdComp.S[0];
-    ctx.save();
-    ctx.globalAlpha = fade;
-    const bw = specW / N4;
-    for (let i = 0; i < N4; i++) {
-      const h = (svdComp.S[i] / maxS) * specH;
-      const active = i < curFrame.k;
-      ctx.fillStyle = active ? '#38bdf8' : 'rgba(148, 163, 184, 0.2)';
-      ctx.fillRect(midX - specW / 2 + i * bw, cy + specH * 0.45 - h, Math.max(2, bw - 1), h);
-    }
-    // Cutoff line
-    const cutX = midX - specW / 2 + curFrame.k * bw;
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cutX, cy - specH * 0.58);
-    ctx.lineTo(cutX, cy + specH * 0.48);
-    ctx.stroke();
-
-    // Storage meter bar
-    const ratio = (curFrame.k * (N4 + N4 + 1)) / (N4 * N4);
-    const pct = Math.min(100, Math.round(ratio * 100));
-    ctx.fillStyle = 'rgba(148,163,184,0.18)';
-    ctx.beginPath();
-    ctx.roundRect(midX - 64 * scale, cy + boxSize * 0.58, 128 * scale, 10 * scale, 5);
-    ctx.fill();
-    ctx.fillStyle = pct < 45 ? '#34d399' : '#fbbf24';
-    ctx.beginPath();
-    ctx.roundRect(midX - 64 * scale, cy + boxSize * 0.58, 128 * scale * clamp(ratio), 10 * scale, 5);
-    ctx.fill();
-
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = `700 ${Math.round(13 * scale)}px system-ui`;
-    ctx.textAlign = 'center';
-    ctx.fillText(`k = ${curFrame.k}  (${pct}% data)`, midX, cy + boxSize * 0.72);
-    ctx.restore();
-
-    // Right: Reconstructed Rank-k matrix
-    drawMatrixGrid(ctx, curFrame.mat, rightX - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, false, fade);
-    drawBadge(ctx, `RANK ${curFrame.k}`, rightX, cy + boxSize * 0.65, 'rgba(15,23,42,0.85)', '#38bdf8', '#38bdf8');
-  }
-
-  // --- SCENE 5: APPLIED — DENOISING ---
-  function renderDenoising(ctx, W, H, p) {
-    const scale = Math.min(W, H) / 720;
-    const cy = H * 0.52;
-    const boxSize = 186 * scale;
-    const leftX = W * 0.25;
-    const midX = W * 0.51;
-    const rightX = W * 0.77;
-
-    const fade = smooth(p * 3.5);
-    const sweep = seg(p, 0.28, 0.65);
-
-    // Left: Noisy Input
-    drawMatrixGrid(ctx, matNoisy, leftX - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, false, fade);
-    drawBadge(ctx, 'NOISY SIGNAL', leftX, cy + boxSize * 0.65, 'rgba(15,23,42,0.85)', '#fb7185', '#fb7185');
-
-    // Middle: Spectrum showing 3 huge Signal singular values + Noise floor tail
-    const specW = 148 * scale;
-    const specH = 155 * scale;
-    const maxS = svdNoisy.S[0];
-    const bw = specW / N5;
-    ctx.save();
-    ctx.globalAlpha = fade;
-    for (let i = 0; i < N5; i++) {
-      const h = (svdNoisy.S[i] / maxS) * specH;
-      const isSignal = i < 3;
-      const dropAlpha = isSignal ? 1 : lerp(0.85, 0.12, sweep);
-      ctx.fillStyle = isSignal ? `rgba(52, 211, 153, ${dropAlpha})` : `rgba(251, 113, 133, ${dropAlpha})`;
-      ctx.fillRect(midX - specW / 2 + i * bw, cy + specH * 0.45 - h, Math.max(2, bw - 1), h);
-    }
-
-    // Laser threshold sweeping down/across to isolate k = 3
-    if (sweep > 0.02) {
-      const cutX = midX - specW / 2 + 3 * bw + 1;
-      const laserY = lerp(cy - specH * 0.6, cy + specH * 0.48, sweep);
-      ctx.strokeStyle = '#34d399';
-      ctx.shadowColor = '#34d399';
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(cutX, cy - specH * 0.58);
-      ctx.lineTo(cutX, laserY);
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-    }
-    ctx.restore();
-
-    drawBadge(ctx, 'SIGNAL vs NOISE', midX, cy + boxSize * 0.65, 'rgba(15,23,42,0.85)', 'rgba(148,163,184,0.3)', '#cbd5e1');
-
-    // Right: Blend from noisy to denoised Rank-3 as sweep completes!
-    const blend = seg(p, 0.36, 0.74);
-    const blendedMat = matNoisy.map((row, r) =>
-      Float32Array.from(row, (v, c) => lerp(v, matDenoised[r][c], blend))
-    );
-    drawMatrixGrid(ctx, blendedMat, rightX - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, false, fade);
-    drawBadge(
-      ctx,
-      blend > 0.6 ? 'CLEAN (RANK 3)' : 'FILTERING…',
-      rightX,
-      cy + boxSize * 0.65,
-      'rgba(15,23,42,0.85)',
-      blend > 0.6 ? '#34d399' : '#fbbf24',
-      blend > 0.6 ? '#34d399' : '#fbbf24'
-    );
-  }
-
-  // --- SCENE 6: APPLIED — PCA & DIMENSIONALITY REDUCTION ---
-  function renderPCA(ctx, W, H, p) {
-    const scale = Math.min(W, H) / 720;
-    const cx = W * 0.5;
-    const cy = H * 0.53;
-    const fade = smooth(p * 3.5);
-
-    const showAxes = seg(p, 0.12, 0.32);
-    const collapseZ = seg(p, 0.42, 0.72);
-    const face2D = seg(p, 0.70, 0.92);
-
-    // 3D Orbit camera angle -> flattens smoothly to principal plane
-    const yaw = lerp(0.55 + p * 1.1, 0.0, face2D);
-    const pitch = lerp(0.38, 0.0, face2D);
-    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
-    const cpitch = Math.cos(pitch), spitch = Math.sin(pitch);
-
-    function project3D(x, y, z) {
-      // Blend from 3D world coords into principal basis coords when facing 2D
-      const rx = x * cyaw - z * syaw;
-      const rz = x * syaw + z * cyaw;
-      const ry = y * cpitch - rz * spitch;
-      const depth = y * spitch + rz * cpitch;
-      const persp = 1 / (1 - depth * 0.14);
-      return [cx + rx * 140 * scale * persp, cy - ry * 140 * scale * persp, depth];
-    }
-
-    ctx.save();
-    ctx.globalAlpha = fade;
-
-    // Subtle 2D latent plane grid
-    if (showAxes > 0.1) {
       ctx.save();
-      ctx.globalAlpha = fade * showAxes * 0.32;
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1;
-      for (let g = -1.6; g <= 1.61; g += 0.8) {
-        const a1 = project3D(lerp(0.78 * g - 0.48 * -1.6, g, face2D), lerp(0.52 * g + 0.85 * -1.6, -1.6, face2D), lerp(-0.35 * g + 0.21 * -1.6, 0, face2D));
-        const b1 = project3D(lerp(0.78 * g - 0.48 * 1.6, g, face2D), lerp(0.52 * g + 0.85 * 1.6, 1.6, face2D), lerp(-0.35 * g + 0.21 * 1.6, 0, face2D));
-        ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(b1[0], b1[1]); ctx.stroke();
+      ctx.globalAlpha = appear * (0.45 + 0.55 * spread);
 
-        const a2 = project3D(lerp(0.78 * -1.6 - 0.48 * g, -1.6, face2D), lerp(0.52 * -1.6 + 0.85 * g, g, face2D), lerp(-0.35 * -1.6 + 0.21 * g, 0, face2D));
-        const b2 = project3D(lerp(0.78 * 1.6 - 0.48 * g, 1.6, face2D), lerp(0.52 * 1.6 + 0.85 * g, g, face2D), lerp(-0.35 * 1.6 + 0.21 * g, 0, face2D));
-        ctx.beginPath(); ctx.moveTo(a2[0], a2[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+      // Draw isometric 10x10 cells
+      for (let r = 0; r < N2; r++) {
+        for (let c = 0; c < N2; c++) {
+          const px = ox + (c - N2 / 2) * ix[0] + (r - N2 / 2) * iy[0];
+          const py = oy + (c - N2 / 2) * ix[1] + (r - N2 / 2) * iy[1];
+          ctx.fillStyle = signedColor(isoLayers[k][r][c]);
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + ix[0], py + ix[1]);
+          ctx.lineTo(px + ix[0] + iy[0], py + ix[1] + iy[1]);
+          ctx.lineTo(px + iy[0], py + iy[1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // Outer vector strips u_k & v_k^T floating along edges when spread
+      if (spread > 0.25) {
+        for (let r = 0; r < N2; r++) {
+          const ux = ox + (-N2 / 2 - 1.3) * ix[0] + (r - N2 / 2) * iy[0];
+          const uy = oy + (-N2 / 2 - 1.3) * ix[1] + (r - N2 / 2) * iy[1];
+          ctx.fillStyle = signedColor(svdIso.U[r][k] * 2.4);
+          ctx.beginPath();
+          ctx.arc(ux, uy + 3 * s, 2.8 * s, 0, Math.PI * 2);
+          ctx.fill();
+
+          const vx = ox + (r - N2 / 2) * ix[0] + (-N2 / 2 - 1.3) * iy[0];
+          const vy = oy + (r - N2 / 2) * ix[1] + (-N2 / 2 - 1.3) * iy[1];
+          ctx.fillStyle = signedColor(svdIso.V[r][k] * 2.4);
+          ctx.beginPath();
+          ctx.arc(vx, vy + 3 * s, 2.8 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Layer formula label
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = `italic 700 ${Math.round(13 * s)}px ${SERIF}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(`σ${k + 1} u${k + 1} v${k + 1}ᵀ`, ox + N2 * 0.56 * tileS, oy + N2 * 0.34 * tileS);
       }
       ctx.restore();
     }
 
-    // Draw points + orthogonal drop residuals
-    const rendered = [];
-    for (const pt of pcaPoints) {
-      const curU3 = pt.u3 * (1 - collapseZ);
-      const wx = lerp(0.78 * pt.u1 - 0.48 * pt.u2 + 0.40 * curU3, pt.u1, face2D);
-      const wy = lerp(0.52 * pt.u1 + 0.85 * pt.u2 - 0.08 * curU3, pt.u2, face2D);
-      const wz = lerp(-0.35 * pt.u1 + 0.21 * pt.u2 + 0.91 * curU3, 0, face2D);
+    // Right: Singular Value Energy Bars
+    const maxS = svdIso.S[0];
+    const barW = 18 * s, maxH = 148 * s;
+    ctx.save();
+    for (let k = 0; k < 5; k++) {
+      const bp = seg(p, 0.16 + k * 0.06, 0.38 + k * 0.06);
+      const bh = (svdIso.S[k] / maxS) * maxH * bp;
+      const bx = rightX - 54 * s + k * (barW + 7 * s);
+      const by = cy + maxH * 0.44 - bh;
+      const g = ctx.createLinearGradient(bx, by, bx, by + bh);
+      g.addColorStop(0, k < 3 ? '#fbbf24' : '#38bdf8');
+      g.addColorStop(1, 'rgba(56,189,248,0.12)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.roundRect(bx, by, barW, bh, 4); ctx.fill();
 
-      const pxFlat = lerp(0.78 * pt.u1 - 0.48 * pt.u2, pt.u1, face2D);
-      const pyFlat = lerp(0.52 * pt.u1 + 0.85 * pt.u2, pt.u2, face2D);
-      const pzFlat = lerp(-0.35 * pt.u1 + 0.21 * pt.u2, 0, face2D);
-
-      const p3 = project3D(wx, wy, wz);
-      const pPlane = project3D(pxFlat, pyFlat, pzFlat);
-      rendered.push({ pt, p3, pPlane });
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `italic 600 ${Math.round(11 * s)}px ${SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`σ${k + 1}`, bx + barW / 2, cy + maxH * 0.44 + 16 * s);
     }
-    rendered.sort((a, b) => a.p3[2] - b.p3[2]);
+    ctx.restore();
+  }
 
-    for (const item of rendered) {
-      const { pt, p3, pPlane } = item;
-      if (showAxes > 0.2 && collapseZ < 0.98) {
-        ctx.strokeStyle = `rgba(251, 113, 133, ${(1 - collapseZ) * 0.42 * showAxes})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(p3[0], p3[1]);
-        ctx.lineTo(pPlane[0], pPlane[1]);
-        ctx.stroke();
-      }
-      const r = clamp(3.8 + p3[2] * 1.1, 2.2, 6.2) * scale;
-      ctx.fillStyle = pt.u1 > 0 ? '#38bdf8' : '#a78bfa';
+  // --- 03: FOUR FUNDAMENTAL SUBSPACES & PSEUDOINVERSE A⁺ ---
+  function sceneSubspaces(ctx, W, H, p) {
+    const s = Math.min(W, H) / 740;
+    const cy = H * 0.52;
+    const domX = W * 0.27;
+    const codX = W * 0.73;
+    const boxW = 196 * s;
+    const topH = 128 * s;
+    const botH = 92 * s;
+    const gap = 8 * s;
+
+    const topY = cy - topH / 2 - gap / 2;
+    const botY = cy + botH / 2 + gap / 2;
+
+    // Chambers
+    const chambers = [
+      { x: domX, y: topY, h: topH, col: '#38bdf8', title: 'ROW SPACE',    sub: 'span{ v₁ … vᵣ }' },
+      { x: domX, y: botY, h: botH, col: '#64748b', title: 'NULL SPACE',   sub: 'σ = 0' },
+      { x: codX, y: topY, h: topH, col: '#34d399', title: 'COLUMN SPACE', sub: 'span{ u₁ … uᵣ }' },
+      { x: codX, y: botY, h: botH, col: '#fb7185', title: 'LEFT NULL',    sub: 'unreachable ⊥' },
+    ];
+
+    for (const ch of chambers) {
+      drawGlassCard(ctx, ch.x - boxW / 2, ch.y - ch.h / 2, boxW, ch.h, 13 * s, ch.col, 'rgba(10,15,29,0.78)');
+      ctx.save();
+      ctx.fillStyle = ch.col;
+      ctx.font = `700 ${Math.round(11 * s)}px ${SANS}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(ch.title, ch.x, ch.y - ch.h / 2 + 20 * s);
+      ctx.fillStyle = 'rgba(203,213,225,0.65)';
+      ctx.font = `italic 500 ${Math.round(11.5 * s)}px ${SERIF}`;
+      ctx.fillText(ch.sub, ch.x, ch.y + ch.h / 2 - 14 * s);
+      ctx.restore();
+    }
+
+    // Domain / Codomain micro headers
+    ctx.save();
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = `700 ${Math.round(10.5 * s)}px ${SANS}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('INPUT  ℝⁿ', domX, topY - topH / 2 - 14 * s);
+    ctx.fillText('OUTPUT  ℝᵐ', codX, topY - topH / 2 - 14 * s);
+    ctx.restore();
+
+    // Right-angle perpendicularity badges between spaces
+    [domX, codX].forEach(bx => {
+      const my = cy;
+      ctx.save();
+      ctx.fillStyle = '#070b16';
+      ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(bx, my, 12 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = `600 ${Math.round(11 * s)}px ${SANS}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⊥', bx, my + 0.5);
+      ctx.restore();
+    });
+
+    // Zero singularity at center-bottom
+    const zeroX = W * 0.5, zeroY = botY + 12 * s;
+    ctx.save();
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = 'rgba(148,163,184,0.4)';
+    ctx.beginPath(); ctx.arc(zeroX, zeroY, 11 * s, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = `700 ${Math.round(12 * s)}px ${SANS}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('0', zeroX, zeroY);
+    ctx.restore();
+
+    // ACT I: Forward map A (Row -> Col, Null -> 0)
+    const fwdP = seg(p, 0.10, 0.44);
+    const act1Fade = 1 - seg(p, 0.48, 0.58) * 0.65;
+
+    ctx.save();
+    ctx.globalAlpha = act1Fade;
+    // Bijection arcs Row <-> Col
+    for (let i = 0; i < 3; i++) {
+      const py = topY + (i - 1) * 18 * s - 8 * s;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(p3[0], p3[1], r, 0, Math.PI * 2);
+      ctx.moveTo(domX + boxW / 2, py);
+      ctx.bezierCurveTo(W * 0.44, py - 24 * s, W * 0.56, py - 24 * s, codX - boxW / 2, py);
+      ctx.stroke();
+
+      if (fwdP > 0.02 && fwdP < 0.98) {
+        const t = easeInOut(fwdP);
+        const px = lerp(domX + 26 * s, codX - 26 * s, t);
+        const ay = py - Math.sin(t * Math.PI) * 18 * s;
+        ctx.fillStyle = '#38bdf8';
+        ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(px, ay, 4.2 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+    // Null space collapsed to 0
+    ctx.strokeStyle = 'rgba(100,116,139,0.45)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(domX + boxW / 2, botY); ctx.lineTo(zeroX - 13 * s, zeroY); ctx.stroke();
+    ctx.setLineDash([]);
+    if (fwdP > 0.06) {
+      const nt = clamp(fwdP * 1.15);
+      ctx.fillStyle = `rgba(148,163,184,${1 - nt * 0.8})`;
+      ctx.beginPath();
+      ctx.arc(lerp(domX + 24 * s, zeroX, nt), lerp(botY, zeroY, nt), (5 - nt * 3) * s, 0, Math.PI * 2);
       ctx.fill();
     }
+    drawPill(ctx, 'A  :  × σᵢ', W * 0.5, topY - 56 * s, '#38bdf8', fwdP > 0.05);
+    ctx.restore();
 
-    // Principal Axes v1, v2, v3
-    if (showAxes > 0.02) {
-      const origin = project3D(0, 0, 0);
-      const ax1 = project3D(lerp(0.78 * 1.65, 1.65, face2D) * showAxes, lerp(0.52 * 1.65, 0, face2D) * showAxes, lerp(-0.35 * 1.65, 0, face2D) * showAxes);
-      const ax2 = project3D(lerp(-0.48 * 1.0, 0, face2D) * showAxes, lerp(0.85 * 1.0, 1.0, face2D) * showAxes, lerp(0.21 * 1.0, 0, face2D) * showAxes);
-      drawArrow(ctx, origin[0], origin[1], ax1[0], ax1[1], '#fbbf24', 3, 10, 8);
-      drawArrow(ctx, origin[0], origin[1], ax2[0], ax2[1], '#34d399', 2.8, 9, 8);
+    // ACT II: Pseudoinverse A⁺ (Target b outside Col Space -> 90° Projection b̂ -> Map back to x⁺)
+    const revStart = seg(p, 0.46, 0.56);
+    const projT = seg(p, 0.56, 0.72);
+    const backT = seg(p, 0.73, 0.94);
 
-      if (collapseZ < 0.92) {
-        const zLen = 0.55 * (1 - collapseZ) * showAxes;
-        const ax3 = project3D(0.40 * zLen, -0.08 * zLen, 0.91 * zLen);
-        drawArrow(ctx, origin[0], origin[1], ax3[0], ax3[1], '#fb7185', 2.2, 8, 4);
+    if (revStart > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = revStart;
+      // Target point b in Left Null / outside Column Space
+      const bx = codX + 34 * s;
+      const by = botY + 8 * s;
+      const bHatY = topY + 22 * s;
+
+      // Draw point b
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.arc(bx, by, 5.2 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.font = `italic 700 ${Math.round(13 * s)}px ${SERIF}`;
+      ctx.fillText('b', bx + 13 * s, by + 4 * s);
+
+      // Orthogonal least-squares projection b -> b_hat
+      if (projT > 0.01) {
+        const curY = lerp(by, bHatY, easeOut(projT));
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, curY); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 90-degree square marker when projected onto Column Space boundary
+        if (projT > 0.75) {
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.3;
+          ctx.strokeRect(bx - 8 * s, bHatY, 8 * s, 8 * s);
+        }
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(bx, curY, 5 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (projT > 0.8) {
+          ctx.fillStyle = '#34d399';
+          ctx.font = `italic 700 ${Math.round(13 * s)}px ${SERIF}`;
+          ctx.fillText('b̂', bx + 13 * s, bHatY - 2 * s);
+        }
       }
 
-      ctx.font = `700 ${Math.round(13 * scale)}px system-ui`;
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillText('PC₁ (σ₁)', ax1[0] + 10, ax1[1] - 6);
-      ctx.fillStyle = '#34d399';
-      ctx.fillText('PC₂ (σ₂)', ax2[0] + 10, ax2[1] - 6);
+      // Return path A⁺ from b_hat -> x⁺ inside Row Space
+      if (backT > 0.01) {
+        const xPlusX = domX - 24 * s, xPlusY = topY + 22 * s;
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(codX - boxW / 2, bHatY);
+        ctx.bezierCurveTo(W * 0.55, bHatY + 34 * s, W * 0.45, bHatY + 34 * s, domX + boxW / 2, xPlusY);
+        ctx.stroke();
+
+        const rx = lerp(bx, xPlusX, easeInOut(backT));
+        const ry = xPlusY + Math.sin(backT * Math.PI) * 26 * s;
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(rx, ry, 5.5 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (backT > 0.85) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = `italic 700 ${Math.round(13 * s)}px ${SERIF}`;
+          ctx.fillText('x⁺', xPlusX - 16 * s, xPlusY + 4 * s);
+        }
+        drawPill(ctx, 'A⁺ = VΣ⁺Uᵀ  :  ÷ σᵢ', W * 0.5, topY + 74 * s, '#fbbf24', true);
+      }
+      ctx.restore();
+    }
+  }
+
+  // --- 04: LOW-RANK COMPRESSION ---
+  function sceneCompression(ctx, W, H, p) {
+    const s = Math.min(W, H) / 740;
+    const cy = H * 0.50;
+    const box = 192 * s;
+    const leftX = W * 0.24, midX = W * 0.50, rightX = W * 0.76;
+
+    const idx = Math.min(compMats.length - 1, Math.floor(clamp((p - 0.08) / 0.82) * compMats.length));
+    const cur = compMats[idx];
+
+    drawHeatmap(ctx, matComp, leftX - box / 2, cy - box / 2, box, box, false, 1);
+    drawPill(ctx, 'ORIGINAL  100%', leftX, cy + box * 0.66, '#e2e8f0', true);
+
+    // Spectrum + Cutoff
+    const specW = 148 * s, specH = 152 * s;
+    const maxS = svdComp.S[0], bw = specW / N4;
+    ctx.save();
+    for (let i = 0; i < N4; i++) {
+      const h = (svdComp.S[i] / maxS) * specH;
+      ctx.fillStyle = i < cur.k ? '#38bdf8' : 'rgba(148,163,184,0.16)';
+      ctx.fillRect(midX - specW / 2 + i * bw, cy + specH * 0.42 - h, Math.max(1.8, bw - 1), h);
+    }
+    const cutX = midX - specW / 2 + cur.k * bw;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cutX, cy - specH * 0.62); ctx.lineTo(cutX, cy + specH * 0.46); ctx.stroke();
+
+    // Footprint bar
+    const ratio = (cur.k * (N4 + N4 + 1)) / (N4 * N4);
+    const pct = Math.min(100, Math.round(ratio * 100));
+    ctx.fillStyle = 'rgba(148,163,184,0.16)';
+    ctx.beginPath(); ctx.roundRect(midX - 64 * s, cy + box * 0.56, 128 * s, 8 * s, 99); ctx.fill();
+    ctx.fillStyle = pct < 45 ? '#34d399' : '#fbbf24';
+    ctx.beginPath(); ctx.roundRect(midX - 64 * s, cy + box * 0.56, 128 * s * clamp(ratio), 8 * s, 99); ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = `700 ${Math.round(12.5 * s)}px ${SANS}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`k = ${cur.k}   ·   ${pct}% storage`, midX, cy + box * 0.71);
+    ctx.restore();
+
+    drawHeatmap(ctx, cur.mat, rightX - box / 2, cy - box / 2, box, box, false, 1);
+    drawPill(ctx, `RANK ${cur.k}`, rightX, cy + box * 0.66, '#38bdf8', true);
+  }
+
+  // --- 05: SPECTRAL DENOISING ---
+  function sceneDenoising(ctx, W, H, p) {
+    const s = Math.min(W, H) / 740;
+    const cy = H * 0.47;
+    const box = 176 * s;
+    const leftX = W * 0.24, midX = W * 0.50, rightX = W * 0.76;
+
+    const sweep = seg(p, 0.26, 0.64);
+    const blend = seg(p, 0.34, 0.72);
+
+    drawHeatmap(ctx, matWaveNoisy, leftX - box / 2, cy - box / 2, box, box, false, 1);
+    drawPill(ctx, 'NOISY INPUT', leftX, cy + box * 0.65, '#fb7185', true);
+
+    // Spectrum with 3 Emerald Signal Spikes + Coral Noise Tail
+    const specW = 148 * s, specH = 148 * s;
+    const maxS = svdWave.S[0], bw = specW / N5;
+    ctx.save();
+    for (let i = 0; i < N5; i++) {
+      const h = (svdWave.S[i] / maxS) * specH;
+      const isSig = i < 3;
+      const a = isSig ? 1 : lerp(0.85, 0.1, sweep);
+      ctx.fillStyle = isSig ? `rgba(52,211,153,${a})` : `rgba(251,113,133,${a})`;
+      ctx.fillRect(midX - specW / 2 + i * bw, cy + specH * 0.44 - h, Math.max(1.8, bw - 1), h);
+    }
+    if (sweep > 0.02) {
+      const cxCut = midX - specW / 2 + 3 * bw + 1;
+      ctx.strokeStyle = '#34d399';
+      ctx.shadowColor = '#34d399'; ctx.shadowBlur = 10;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(cxCut, cy - specH * 0.6); ctx.lineTo(cxCut, lerp(cy - specH * 0.6, cy + specH * 0.48, sweep)); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+    drawPill(ctx, 'SIGNAL vs NOISE', midX, cy + box * 0.65, '#94a3b8', true);
+
+    const outMat = matWaveNoisy.map((row, r) =>
+      Float32Array.from(row, (v, c) => lerp(v, matWaveDenoised[r][c], blend))
+    );
+    drawHeatmap(ctx, outMat, rightX - box / 2, cy - box / 2, box, box, false, 1);
+    drawPill(ctx, blend > 0.65 ? 'DENOISED (RANK 3)' : 'FILTERING…', rightX, cy + box * 0.65, blend > 0.65 ? '#34d399' : '#fbbf24', true);
+
+    // Center-row 1D cross-section waveform strip below to show static snapping to clean curve
+    const wy = H * 0.79, ww = 340 * s, wh = 26 * s;
+    const midRow = Math.floor(N5 / 2);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+    ctx.beginPath(); ctx.moveTo(midX - ww / 2, wy); ctx.lineTo(midX + ww / 2, wy); ctx.stroke();
+
+    ctx.strokeStyle = blend > 0.65 ? '#34d399' : '#fb7185';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let c = 0; c < N5; c++) {
+      const val = lerp(matWaveNoisy[midRow][c], matWaveDenoised[midRow][c], blend) - 0.5;
+      const px = midX - ww / 2 + (c / (N5 - 1)) * ww;
+      const py = wy - val * wh * 1.4;
+      if (c === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // --- 06: 3D TO 2D PCA / LATENT SUBSPACE ---
+  function scenePCA(ctx, W, H, p) {
+    const s = Math.min(W, H) / 740;
+    const cx = W * 0.5, cy = H * 0.52;
+
+    const showAxes = seg(p, 0.10, 0.30);
+    const showPlane = seg(p, 0.24, 0.44);
+    const collapse = seg(p, 0.46, 0.74);
+    const align2D = seg(p, 0.72, 0.94);
+
+    const yaw = lerp(0.55 + p * 0.95, 0, align2D);
+    const pitch = lerp(0.36, 0, align2D);
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const cpitch = Math.cos(pitch), spitch = Math.sin(pitch);
+
+    const proj = (x, y, z) => {
+      const rx = x * cyaw - z * syaw;
+      const rz = x * syaw + z * cyaw;
+      const ry = y * cpitch - rz * spitch;
+      const d = y * spitch + rz * cpitch;
+      const k = 1 / (1 - d * 0.14);
+      return [cx + rx * 138 * s * k, cy - ry * 138 * s * k, d];
+    };
+
+    const basis = (u1, u2, u3) => [
+      lerp(0.76 * u1 - 0.50 * u2 + 0.41 * u3, u1, align2D),
+      lerp(0.54 * u1 + 0.84 * u2 - 0.06 * u3, u2, align2D),
+      lerp(-0.36 * u1 + 0.20 * u2 + 0.91 * u3, 0, align2D)
+    ];
+
+    // Translucent Principal Plane (span{PC1, PC2})
+    if (showPlane > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = showPlane * 0.35;
+      const c1 = proj(...basis(-1.7, -1.3, 0));
+      const c2 = proj(...basis( 1.7, -1.3, 0));
+      const c3 = proj(...basis( 1.7,  1.3, 0));
+      const c4 = proj(...basis(-1.7,  1.3, 0));
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]);
+      ctx.lineTo(c3[0], c3[1]); ctx.lineTo(c4[0], c4[1]);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
     }
 
-    drawBadge(
-      ctx,
-      collapseZ > 0.6 ? '3D → 2D LATENT SPACE' : 'PRINCIPAL COMPONENTS',
-      cx, H * 0.81,
-      'rgba(15,23,42,0.88)',
-      collapseZ > 0.6 ? '#34d399' : '#fbbf24',
-      collapseZ > 0.6 ? '#34d399' : '#fbbf24'
-    );
+    // Points + Orthogonal Residual Drop-Lines
+    const items = pcaCloud.map(pt => {
+      const w = basis(pt.u1, pt.u2, pt.u3 * (1 - collapse));
+      const f = basis(pt.u1, pt.u2, 0);
+      return { pt, p3: proj(...w), pf: proj(...f) };
+    }).sort((a, b) => a.p3[2] - b.p3[2]);
+
+    for (const it of items) {
+      if (showPlane > 0.2 && collapse < 0.96) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(251, 113, 133, ${(1 - collapse) * 0.42 * showPlane})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(it.p3[0], it.p3[1]); ctx.lineTo(it.pf[0], it.pf[1]); ctx.stroke();
+        ctx.restore();
+      }
+      const r = clamp(3.6 + it.p3[2] * 1.1, 2.1, 5.8) * s;
+      ctx.fillStyle = it.pt.grp === 0 ? '#38bdf8' : '#a78bfa';
+      ctx.beginPath(); ctx.arc(it.p3[0], it.p3[1], r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Principal Vectors
+    if (showAxes > 0.02) {
+      const o = proj(0, 0, 0);
+      const a1 = proj(...basis(1.65 * showAxes, 0, 0));
+      const a2 = proj(...basis(0, 1.08 * showAxes, 0));
+      drawArrow(ctx, o[0], o[1], a1[0], a1[1], '#fbbf24', 2.8, 10, 8);
+      drawArrow(ctx, o[0], o[1], a2[0], a2[1], '#34d399', 2.6, 9, 8);
+      if (collapse < 0.92) {
+        const a3 = proj(...basis(0, 0, 0.56 * (1 - collapse) * showAxes));
+        drawArrow(ctx, o[0], o[1], a3[0], a3[1], '#fb7185', 2.1, 8, 4);
+      }
+      ctx.save();
+      ctx.font = `italic 700 ${Math.round(13 * s)}px ${SERIF}`;
+      ctx.fillStyle = '#fbbf24'; ctx.fillText('v₁ (σ₁)', a1[0] + 10, a1[1] - 4);
+      ctx.fillStyle = '#34d399'; ctx.fillText('v₂ (σ₂)', a2[0] + 10, a2[1] - 4);
+      ctx.restore();
+    }
+
+    drawPill(ctx, collapse > 0.65 ? '3D → 2D LATENT SPACE' : 'PRINCIPAL DIRECTIONS', cx, H * 0.81, collapse > 0.65 ? '#34d399' : '#fbbf24', true);
+  }
+
+  // --- 07: FINALE ---
+  function sceneOutro(ctx, W, H, p) {
+    const s = Math.min(W, H) / 740;
+    const cx = W * 0.5, cy = H * 0.52;
+    const labels = ['GEOMETRY', 'RANK-1', 'SUBSPACES', 'COMPRESSION', 'DENOISING', 'LATENT PCA'];
+    const cols = ['#38bdf8', '#fbbf24', '#a78bfa', '#34d399', '#fb7185', '#38bdf8'];
+    const rad = 165 * s;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+
+    labels.forEach((lbl, i) => {
+      const a = (i / labels.length) * Math.PI * 2 + p * 0.65 - Math.PI / 2;
+      const px = cx + Math.cos(a) * rad * 1.32;
+      const py = cy + Math.sin(a) * rad * 0.72;
+      ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+      drawPill(ctx, lbl, px, py, cols[i], true);
+    });
+
+    drawGlassCard(ctx, cx - 86 * s, cy - 36 * s, 172 * s, 72 * s, 999, '#fbbf24', 'rgba(7,11,22,0.92)', 'rgba(251,191,36,0.22)');
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `italic 700 ${Math.round(24 * s)}px ${SERIF}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('A = U Σ Vᵀ', cx, cy + 1);
     ctx.restore();
   }
 
   // =========================================================================
-  // 7. OPTIONAL WEB AUDIO AMBIENT HARMONICS
+  // 6. OPTIONAL WEB AUDIO AMBIENT SCORE
   // =========================================================================
-  let audioCtx = null;
-  let audioOn = false;
-  let lastChordScene = -1;
+  let actx = null, soundOn = false, lastChap = -1;
   const CHORDS = [
-    [220, 277.18, 329.63],       // A major (Intro)
-    [196, 246.94, 293.66, 392],  // G (Geometry)
-    [174.61, 220, 261.63, 349.23], // Fmaj7
-    [164.81, 246.94, 329.63],    // E5
-    [220, 261.63, 329.63, 392],  // Am7
-    [146.83, 220, 293.66, 349.23], // Dm7
-    [196, 293.66, 392, 493.88],  // G6
+    [220.0, 277.18, 329.63, 440.0],
+    [196.0, 246.94, 293.66, 392.0],
+    [174.61, 220.0, 261.63, 349.23],
+    [164.81, 246.94, 329.63, 392.0],
+    [220.0, 261.63, 329.63, 392.0],
+    [146.83, 220.0, 293.66, 349.23],
+    [196.0, 293.66, 392.0, 493.88],
+    [220.0, 277.18, 329.63, 440.0],
   ];
-  function triggerChord(idx) {
-    if (!audioOn || !audioCtx) return;
+  function playPad(idx) {
+    if (!soundOn || !actx) return;
+    const now = actx.currentTime;
     const freqs = CHORDS[idx % CHORDS.length];
-    const now = audioCtx.currentTime;
     freqs.forEach((f, i) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = i === 0 ? 'sine' : 'triangle';
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
       osc.frequency.setValueAtTime(f, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.025 / freqs.length, now + 0.6);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 5.0);
+      gain.gain.exponentialRampToValueAtTime(0.02 / freqs.length, now + 0.8);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 5.2);
+      osc.connect(gain); gain.connect(actx.destination);
+      osc.start(now); osc.stop(now + 5.4);
     });
   }
 
   // =========================================================================
-  // 8. PLAYER LOOP & UI WIRING
+  // 7. CINEMA PLAYER LOOP & CONTROLS
   // =========================================================================
-  const canvas = document.getElementById('movie');
+  const cinema = document.getElementById('cinema');
+  const canvas = document.getElementById('stage');
   const ctx = canvas.getContext('2d');
-  const navEl = document.getElementById('scene-nav');
+  const chapNav = document.getElementById('chapters');
   const playBtn = document.getElementById('play-btn');
-  const playIcon = document.getElementById('play-icon');
-  const restartBtn = document.getElementById('restart-btn');
-  const speedBtn = document.getElementById('speed-btn');
-  const audioBtn = document.getElementById('audio-btn');
-  const audioIcon = document.getElementById('audio-icon');
-  const timelineWrap = document.getElementById('timeline-wrap');
-  const timelineTrack = document.getElementById('timeline-track');
-  const timelineFill = document.getElementById('timeline-fill');
-  const timelineKnob = document.getElementById('timeline-knob');
-  const timeLabel = document.getElementById('time-label');
+  const playSvg = document.getElementById('play-svg');
+  const resetBtn = document.getElementById('reset-btn');
+  const rateBtn = document.getElementById('rate-btn');
+  const soundBtn = document.getElementById('sound-btn');
+  const soundSvg = document.getElementById('sound-svg');
+  const scrubber = document.getElementById('scrubber');
+  const track = document.getElementById('track');
+  const fill = document.getElementById('fill');
+  const knob = document.getElementById('knob');
+  const clock = document.getElementById('clock');
 
-  // Build scene pills and timeline ticks
-  const pills = SCENES.map((s, idx) => {
-    const btn = document.createElement('button');
-    btn.className = 'pill';
-    btn.textContent = s.pill;
-    btn.onclick = () => {
-      currentTime = s.start + 0.01;
-      isPlaying = true;
-      updateIcons();
-    };
-    navEl.appendChild(btn);
-
+  const chapBtns = CHAPTERS.map((ch, idx) => {
+    const b = document.createElement('button');
+    b.className = 'chap-btn';
+    b.textContent = ch.pill;
+    b.onclick = () => { curT = ch.start + 0.01; playing = true; syncUI(); };
+    chapNav.appendChild(b);
     if (idx > 0) {
-      const tick = document.createElement('div');
-      tick.className = 'tick';
-      tick.style.left = `${(s.start / TOTAL_DUR) * 100}%`;
-      timelineTrack.appendChild(tick);
+      const m = document.createElement('div');
+      m.className = 'marker';
+      m.style.left = `${(ch.start / totalT) * 100}%`;
+      track.appendChild(m);
     }
-    return btn;
+    return b;
   });
 
   let W = 0, H = 0, dpr = 1;
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth;
-    H = window.innerHeight;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  let currentTime = 0;
-  let isPlaying = true;
-  let speed = 1;
-  let lastTs = performance.now();
-  let dragging = false;
+  let curT = 0, playing = true, rate = 1, lastTs = performance.now(), dragging = false;
 
-  function fmtTime(sec) {
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  }
-
-  function updateIcons() {
-    playIcon.innerHTML = isPlaying
+  const fmt = sec => `${Math.floor(sec / 60)}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
+  function syncUI() {
+    cinema.classList.toggle('playing', playing);
+    playSvg.innerHTML = playing
       ? '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'
       : '<polygon points="6,4 20,12 6,20"/>';
-    audioIcon.innerHTML = audioOn
-      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+    soundSvg.innerHTML = soundOn
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>'
       : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
-    audioBtn.classList.toggle('active', audioOn);
+    soundBtn.classList.toggle('on', soundOn);
   }
-  updateIcons();
+  syncUI();
 
-  playBtn.onclick = () => {
-    if (currentTime >= TOTAL_DUR - 0.05) currentTime = 0;
-    isPlaying = !isPlaying;
-    updateIcons();
-  };
-  restartBtn.onclick = () => {
-    currentTime = 0;
-    isPlaying = true;
-    lastChordScene = -1;
-    updateIcons();
-  };
-  speedBtn.onclick = () => {
-    speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
-    speedBtn.textContent = `${speed}×`;
-  };
-  audioBtn.onclick = () => {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    audioOn = !audioOn;
-    updateIcons();
-    if (audioOn) lastChordScene = -1;
+  playBtn.onclick = () => { playing = !playing; syncUI(); };
+  resetBtn.onclick = () => { curT = 0; playing = true; lastChap = -1; syncUI(); };
+  rateBtn.onclick = () => { rate = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1; rateBtn.textContent = `${rate}×`; };
+  soundBtn.onclick = () => {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    soundOn = !soundOn; lastChap = -1; syncUI();
   };
 
-  window.addEventListener('keydown', (e) => {
+  window.addEventListener('keydown', e => {
     if (e.code === 'Space') { e.preventDefault(); playBtn.click(); }
-    if (e.code === 'ArrowRight') currentTime = Math.min(TOTAL_DUR, currentTime + 2);
-    if (e.code === 'ArrowLeft') currentTime = Math.max(0, currentTime - 2);
+    if (e.code === 'ArrowRight') curT = Math.min(totalT, curT + 2);
+    if (e.code === 'ArrowLeft') curT = Math.max(0, curT - 2);
+    if (e.key.toLowerCase() === 'm') soundBtn.click();
+    if (e.key >= '1' && e.key <= '8') {
+      const idx = parseInt(e.key, 10) - 1;
+      if (CHAPTERS[idx]) { curT = CHAPTERS[idx].start + 0.01; playing = true; syncUI(); }
+    }
   });
 
-  function seekFromEvent(e) {
-    const rect = timelineTrack.getBoundingClientRect();
-    const frac = clamp((e.clientX - rect.left) / rect.width);
-    currentTime = frac * TOTAL_DUR;
-  }
-  timelineWrap.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    timelineWrap.setPointerCapture(e.pointerId);
-    seekFromEvent(e);
-  });
-  timelineWrap.addEventListener('pointermove', (e) => { if (dragging) seekFromEvent(e); });
-  timelineWrap.addEventListener('pointerup', () => { dragging = false; });
+  const seek = e => {
+    const r = track.getBoundingClientRect();
+    curT = clamp((e.clientX - r.left) / r.width) * totalT;
+  };
+  scrubber.addEventListener('pointerdown', e => { dragging = true; scrubber.setPointerCapture(e.pointerId); seek(e); });
+  scrubber.addEventListener('pointermove', e => { if (dragging) seek(e); });
+  scrubber.addEventListener('pointerup', () => { dragging = false; });
 
-  function renderFrame(ts) {
+  function tick(ts) {
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
-    if (isPlaying && !dragging) {
-      currentTime += dt * speed;
-      if (currentTime >= TOTAL_DUR) {
-        currentTime = 0; // Seamless loop
-        lastChordScene = -1;
-      }
+    if (playing && !dragging) {
+      curT += dt * rate;
+      if (curT >= totalT) { curT = 0; lastChap = -1; }
     }
 
-    // Find current scene
-    let sIdx = SCENES.findIndex(s => currentTime >= s.start && currentTime < s.end);
-    if (sIdx === -1) sIdx = SCENES.length - 1;
-    const scene = SCENES[sIdx];
-    const p = clamp((currentTime - scene.start) / scene.dur);
+    let idx = CHAPTERS.findIndex(c => curT >= c.start && curT < c.end);
+    if (idx === -1) idx = CHAPTERS.length - 1;
+    const ch = CHAPTERS[idx];
+    const p = clamp((curT - ch.start) / ch.dur);
 
-    if (sIdx !== lastChordScene) {
-      lastChordScene = sIdx;
-      triggerChord(sIdx);
-    }
+    if (idx !== lastChap) { lastChap = idx; playPad(idx); }
 
-    // Update UI
-    pills.forEach((b, i) => b.classList.toggle('active', i === sIdx));
-    const pct = (currentTime / TOTAL_DUR) * 100;
-    timelineFill.style.width = `${pct}%`;
-    timelineKnob.style.left = `${pct}%`;
-    timeLabel.textContent = `${fmtTime(currentTime)} / ${fmtTime(TOTAL_DUR)}`;
+    chapBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    const pct = (curT / totalT) * 100;
+    fill.style.width = `${pct}%`;
+    knob.style.left = `${pct}%`;
+    clock.textContent = `${fmt(curT)} / ${fmt(totalT)}`;
 
-    // Clear canvas with subtle radial glow
     ctx.clearRect(0, 0, W, H);
-    const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
-    bgGrad.addColorStop(0, 'rgba(30, 41, 59, 0.35)');
-    bgGrad.addColorStop(1, 'rgba(6, 8, 16, 0)');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
 
-    // Cross-fade envelope at edges of each scene
-    const alphaEnv = Math.min(smooth(p * 6.5), smooth((1 - p) * 6.5));
+    // Subtle drifting dust background
+    for (const d of dust) {
+      d.x = (d.x + d.vx * dt + 1) % 1;
+      d.y = (d.y + d.vy * dt + 1) % 1;
+      ctx.fillStyle = `rgba(148, 163, 184, ${d.a})`;
+      ctx.beginPath(); ctx.arc(d.x * W, d.y * H, d.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Smooth crossfade envelope
+    const env = Math.min(smooth(p * 7.5), smooth((1 - p) * 7.5));
     ctx.save();
-    ctx.globalAlpha = alphaEnv;
+    ctx.globalAlpha = env;
 
-    // Minimalist Scene Header
-    const headY = Math.max(82, H * 0.125);
-    const tagCol = scene.type === 'THEORY' ? '#38bdf8' : scene.type === 'APPLIED' ? '#34d399' : '#fbbf24';
-    ctx.fillStyle = tagCol;
-    ctx.font = '700 11px "Inter", system-ui, sans-serif';
+    // Editorial Chapter Header
+    const hy = Math.max(82, H * 0.125);
+    const kCol = ch.kicker === 'THEORY' ? '#38bdf8' : ch.kicker === 'APPLIED' ? '#34d399' : '#fbbf24';
+    ctx.fillStyle = kCol;
+    ctx.font = `700 10.5px ${SANS}`;
     ctx.textAlign = 'center';
-    ctx.fillText(scene.sub, W * 0.5, headY);
+    ctx.fillText(ch.kicker, W * 0.5, hy);
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = `800 ${Math.round(clamp(W * 0.028, 20, 32))}px "Inter", system-ui, sans-serif`;
-    ctx.fillText(scene.title, W * 0.5, headY + 28);
+    ctx.font = `600 ${Math.round(clamp(W * 0.026, 20, 30))}px ${ch.id === 'intro' || ch.id === 'rank1' || ch.id === 'outro' ? SERIF : SANS}`;
+    ctx.fillText(ch.title, W * 0.5, hy + 27);
 
-    // Draw Scene Visuals
-    switch (scene.id) {
-      case 'intro':   renderIntro(ctx, W, H, p); break;
-      case 'geom':    renderGeometry(ctx, W, H, p); break;
-      case 'rank1':   renderRank1(ctx, W, H, p); break;
-      case 'subsp':   renderSubspaces(ctx, W, H, p); break;
-      case 'comp':    renderCompression(ctx, W, H, p); break;
-      case 'denoise': renderDenoising(ctx, W, H, p); break;
-      case 'pca':     renderPCA(ctx, W, H, p); break;
+    switch (ch.id) {
+      case 'intro':   sceneIntro(ctx, W, H, p); break;
+      case 'geom':    sceneGeometry(ctx, W, H, p); break;
+      case 'rank1':   sceneRank1(ctx, W, H, p); break;
+      case 'subsp':   sceneSubspaces(ctx, W, H, p); break;
+      case 'comp':    sceneCompression(ctx, W, H, p); break;
+      case 'denoise': sceneDenoising(ctx, W, H, p); break;
+      case 'pca':     scenePCA(ctx, W, H, p); break;
+      case 'outro':   sceneOutro(ctx, W, H, p); break;
     }
 
     ctx.restore();
-    requestAnimationFrame(renderFrame);
+    requestAnimationFrame(tick);
   }
-
-  requestAnimationFrame(renderFrame);
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
