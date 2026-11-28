@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Randomized SVD — Visual Movie</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(15, 23, 42, 0.72);
+    --border: rgba(148, 163, 184, 0.14);
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --accent: #38bdf8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 35% 30%, #0f172a 0%, #070b14 68%, #04060c 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Top minimal header */
+  .hud-top {
+    position: fixed;
+    top: 16px;
+    left: 24px;
+    right: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    color: rgba(226, 232, 240, 0.75);
+  }
+
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 12px #38bdf8;
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.45; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+
+  .formula-pill {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 18px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+    transition: all 0.35s ease;
+  }
+
+  .formula-math {
+    font-family: "SF Mono", "Fira Code", ui-monospace, monospace;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: #f8fafc;
+  }
+
+  .formula-sub {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    border-left: 1px solid rgba(148, 163, 184, 0.2);
+    padding-left: 12px;
+  }
+
+  .scene-counter {
+    font-family: "SF Mono", "Fira Code", ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+  }
+
+  /* Bottom cinema transport bar */
+  .hud-bottom {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(760px, calc(100vw - 32px));
+    padding: 10px 16px;
+    border-radius: 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 10;
+  }
+
+  .btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button {
+    appearance: none;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.04);
+    color: #cbd5e1;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+    font-family: inherit;
+  }
+
+  button:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+
+  button:active { transform: scale(0.95); }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .play-btn {
+    width: 36px;
+    height: 36px;
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #38bdf8;
+  }
+
+  .play-btn:hover {
+    background: rgba(56, 189, 248, 0.26);
+    color: #e0f2fe;
+  }
+
+  .pill-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    font-family: "SF Mono", ui-monospace, monospace;
+  }
+
+  .timeline-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .scrubber {
+    position: relative;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .track-bg {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.18);
+    overflow: hidden;
+  }
+
+  .track-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #38bdf8, #34d399, #a855f7, #facc15);
+  }
+
+  .scrubber-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #f8fafc;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .ticks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .tick {
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.28);
+    transform: translate(-50%, -50%);
+    border-radius: 1px;
+  }
+
+  .chapter-dots {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+
+  .chapter-tag {
+    font-family: "SF Mono", ui-monospace, monospace;
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.55);
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+
+  .chapter-tag:hover, .chapter-tag.active {
+    color: #38bdf8;
+  }
+
+  @media (max-width: 640px) {
+    .brand span { display: none; }
+    .formula-sub { display: none; }
+    .chapter-dots { display: none; }
+    .hud-bottom { gap: 8px; padding: 8px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+
+<div class="hud-top">
+  <div class="brand">
+    <div class="pulse-dot"></div>
+    <span>RANDOMIZED SVD</span>
+  </div>
+  <div class="formula-pill">
+    <div class="formula-math" id="formulaMath">A</div>
+    <div class="formula-sub" id="formulaSub">low-rank matrix</div>
+  </div>
+  <div class="scene-counter" id="sceneCounter">01 / 06</div>
+</div>
+
+<div class="hud-bottom">
+  <div class="btn-group">
+    <button class="icon-btn" id="prevBtn" title="Previous (←)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+    </button>
+    <button class="play-btn" id="playBtn" title="Play / Pause (Space)">
+      <svg id="playIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+    </button>
+    <button class="icon-btn" id="nextBtn" title="Next (→)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+    </button>
+  </div>
+
+  <div class="timeline-wrap">
+    <div class="scrubber" id="scrubber">
+      <div class="track-bg">
+        <div class="track-fill" id="trackFill"></div>
+      </div>
+      <div class="ticks" id="ticks"></div>
+      <div class="scrubber-thumb" id="thumb"></div>
+    </div>
+    <div class="chapter-dots" id="chapterDots"></div>
+  </div>
+
+  <div class="btn-group">
+    <button class="pill-btn" id="speedBtn" title="Playback Speed">1.0×</button>
+    <button class="icon-btn" id="regenBtn" title="New Random A & Ω">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+        <path d="M3 3v5h5"/>
+        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+        <path d="M16 16h5v5"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. REAL LINEAR ALGEBRA ENGINE (m=12, n=9, k=2, oversampling p=1 -> l=3)
+  // =========================================================================
+  const M = 12, N = 9, K = 2, L = 3;
+
+  function randn() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  }
+
+  function zeros(r, c) {
+    return Array.from({ length: r }, () => new Float64Array(c));
+  }
+
+  function cloneMat(A) {
+    return A.map(row => new Float64Array(row));
+  }
+
+  function transpose(A) {
+    const r = A.length, c = A[0].length;
+    const T = zeros(c, r);
+    for (let i = 0; i < r; i++)
+      for (let j = 0; j < c; j++) T[j][i] = A[i][j];
+    return T;
+  }
+
+  function matmul(A, B) {
+    const r = A.length, m = A[0].length, c = B[0].length;
+    const C = zeros(r, c);
+    for (let i = 0; i < r; i++) {
+      for (let k = 0; k < m; k++) {
+        const aik = A[i][k];
+        for (let j = 0; j < c; j++) C[i][j] += aik * B[k][j];
+      }
+    }
+    return C;
+  }
+
+  function qrDecomp(Y) {
+    const r = Y.length, c = Y[0].length;
+    const Q = zeros(r, c);
+    const R = zeros(c, c);
+    const cols = [];
+    for (let j = 0; j < c; j++) {
+      const v = new Float64Array(r);
+      for (let i = 0; i < r; i++) v[i] = Y[i][j];
+      for (let k = 0; k < j; k++) {
+        let dot = 0;
+        for (let i = 0; i < r; i++) dot += cols[k][i] * v[i];
+        R[k][j] = dot;
+        for (let i = 0; i < r; i++) v[i] -= dot * cols[k][i];
+      }
+      let norm = 0;
+      for (let i = 0; i < r; i++) norm += v[i] * v[i];
+      norm = Math.sqrt(norm) || 1e-12;
+      R[j][j] = norm;
+      for (let i = 0; i < r; i++) v[i] /= norm;
+      cols.push(v);
+      for (let i = 0; i < r; i++) Q[i][j] = v[i];
+    }
+    return { Q, R };
+  }
+
+  function jacobiSymEigen(G) {
+    const n = G.length;
+    const D = cloneMat(G);
+    const V = zeros(n, n);
+    for (let i = 0; i < n; i++) V[i][i] = 1;
+
+    for (let iter = 0; iter < 50; iter++) {
+      let maxVal = 0, p = 0, q = 1;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const av = Math.abs(D[i][j]);
+          if (av > maxVal) { maxVal = av; p = i; q = j; }
+        }
+      }
+      if (maxVal < 1e-12) break;
+      const tau = (D[q][q] - D[p][p]) / (2 * D[p][q]);
+      const t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
+      const c = 1 / Math.sqrt(1 + t * t);
+      const s = t * c;
+
+      const dpp = D[p][p], dqq = D[q][q], dpq = D[p][q];
+      D[p][p] = c * c * dpp - 2 * s * c * dpq + s * s * dqq;
+      D[q][q] = s * s * dpp + 2 * s * c * dpq + c * c * dqq;
+      D[p][q] = D[q][p] = 0;
+
+      for (let r = 0; r < n; r++) {
+        if (r !== p && r !== q) {
+          const drp = D[r][p], drq = D[r][q];
+          D[r][p] = D[p][r] = c * drp - s * drq;
+          D[r][q] = D[q][r] = s * drp + c * drq;
+        }
+      }
+      for (let r = 0; r < n; r++) {
+        const vrp = V[r][p], vrq = V[r][q];
+        V[r][p] = c * vrp - s * vrq;
+        V[r][q] = s * vrp + c * vrq;
+      }
+    }
+    const vals = [];
+    for (let i = 0; i < n; i++) vals.push({ val: Math.max(0, D[i][i]), idx: i });
+    vals.sort((a, b) => b.val - a.val);
+    const U = zeros(n, n);
+    const sigmas = new Float64Array(n);
+    for (let j = 0; j < n; j++) {
+      sigmas[j] = Math.sqrt(vals[j].val);
+      const src = vals[j].idx;
+      for (let i = 0; i < n; i++) U[i][j] = V[i][src];
+    }
+    return { U, sigmas };
+  }
+
+  function svdSmall(B) {
+    const r = B.length, c = B[0].length;
+    const G = matmul(B, transpose(B));
+    const { U: Utilde, sigmas } = jacobiSymEigen(G);
+    const Vt = zeros(r, c);
+    for (let i = 0; i < r; i++) {
+      // Fix sign convention for visual consistency
+      let maxAbs = -1, maxSign = 1;
+      for (let j = 0; j < r; j++) {
+        if (Math.abs(Utilde[j][i]) > maxAbs) {
+          maxAbs = Math.abs(Utilde[j][i]);
+          maxSign = Utilde[j][i] >= 0 ? 1 : -1;
+        }
+      }
+      if (maxSign < 0) for (let j = 0; j < r; j++) Utilde[j][i] *= -1;
+
+      if (sigmas[i] > 1e-7) {
+        for (let col = 0; col < c; col++) {
+          let sum = 0;
+          for (let row = 0; row < r; row++) sum += Utilde[row][i] * B[row][col];
+          Vt[i][col] = sum / sigmas[i];
+        }
+      } else {
+        for (let col = 0; col < c; col++) Vt[i][col] = randn();
+      }
+      // Orthonormalize row i of Vt against prior rows
+      for (let prev = 0; prev < i; prev++) {
+        let dot = 0;
+        for (let col = 0; col < c; col++) dot += Vt[prev][col] * Vt[i][col];
+        for (let col = 0; col < c; col++) Vt[i][col] -= dot * Vt[prev][col];
+      }
+      let norm = 0;
+      for (let col = 0; col < c; col++) norm += Vt[i][col] * Vt[i][col];
+      norm = Math.sqrt(norm) || 1;
+      for (let col = 0; col < c; col++) Vt[i][col] /= norm;
+    }
+    const Sigma = zeros(r, r);
+    for (let i = 0; i < r; i++) Sigma[i][i] = sigmas[i];
+    return { Utilde, Sigma, sigmas, Vt };
+  }
+
+  function frobNorm(A) {
+    let s = 0;
+    for (let i = 0; i < A.length; i++)
+      for (let j = 0; j < A[0].length; j++) s += A[i][j] * A[i][j];
+    return Math.sqrt(s);
+  }
+
+  function subMat(A, B) {
+    return A.map((row, i) => row.map((v, j) => v - B[i][j]));
+  }
+
+  function sliceCols(A, k) {
+    return A.map(row => row.slice(0, k));
+  }
+
+  function sliceRows(A, k) {
+    return A.slice(0, k).map(row => new Float64Array(row));
+  }
+
+  function sliceDiag(S, k) {
+    const D = zeros(k, k);
+    for (let i = 0; i < k; i++) D[i][i] = S[i][i];
+    return D;
+  }
+
+  let data = null;
+
+  function generateProblem() {
+    // Build true rank-2 + subtle 3rd component + tiny isotropic noise
+    const Uraw = zeros(M, 3);
+    const Vraw = zeros(N, 3);
+    for (let i = 0; i < M; i++) for (let j = 0; j < 3; j++) Uraw[i][j] = randn();
+    for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) Vraw[i][j] = randn();
+    const Utrue = qrDecomp(Uraw).Q;
+    const Vtrue = qrDecomp(Vraw).Q;
+
+    const trueSig = [3.8, 2.3, 0.28];
+    const A = zeros(M, N);
+    for (let i = 0; i < M; i++) {
+      for (let j = 0; j < N; j++) {
+        let val = 0;
+        for (let r = 0; r < 3; r++) val += Utrue[i][r] * trueSig[r] * Vtrue[j][r];
+        A[i][j] = val + 0.025 * randn();
+      }
+    }
+
+    // Subspace projection basis P3 (top 3 left singular vectors of A via orthogonal iteration)
+    let Z = cloneMat(Utrue);
+    const At = transpose(A);
+    for (let it = 0; it < 12; it++) {
+      Z = qrDecomp(matmul(A, matmul(At, Z))).Q;
+    }
+
+    // Randomized SVD steps
+    const Omega = zeros(N, L);
+    for (let i = 0; i < N; i++) for (let j = 0; j < L; j++) Omega[i][j] = randn();
+
+    const Y = matmul(A, Omega);
+    const { Q, R } = qrDecomp(Y);
+    const Qt = transpose(Q);
+    const B = matmul(Qt, A);
+    const { Utilde, Sigma, sigmas, Vt } = svdSmall(B);
+    const U = matmul(Q, Utilde);
+
+    // Truncated rank-K reconstruction
+    const Uk = sliceCols(U, K);
+    const UtildeK = sliceCols(Utilde, K);
+    const SigK = sliceDiag(Sigma, K);
+    const VtK = sliceRows(Vt, K);
+    const Ahat = matmul(Uk, matmul(SigK, VtK));
+
+    const err = frobNorm(subMat(A, Ahat)) / frobNorm(A);
+    const captured = Math.max(0, Math.min(99.9, (1 - err) * 100));
+
+    // 3D projection helpers using P3 = Z (M x 3)
+    const P3t = transpose(Z);
+    const proj3Mat = (mat) => {
+      // returns array of [x, y, z] for each column of mat
+      const C = matmul(P3t, mat);
+      const pts = [];
+      for (let j = 0; j < C[0].length; j++) {
+        pts.push([C[0][j], C[1][j], C[2][j]]);
+      }
+      return pts;
+    };
+
+    const aCols3 = proj3Mat(A);
+    const yCols3 = proj3Mat(Y);
+    const qCols3 = proj3Mat(Q);
+    const uCols3 = proj3Mat(U);
+
+    // Normalize yCols3 for clean geometric comparison with unit Q
+    const yNorm3 = yCols3.map(v => {
+      const len = Math.hypot(v[0], v[1], v[2]) || 1;
+      return [v[0] / len * 1.15, v[1] / len * 1.15, v[2] / len * 1.15];
+    });
+
+    // Projected A points onto Q-subspace in 3D: P3t * Q * Q^T * A
+    const AprojQ = matmul(Q, B);
+    const aProjQ3 = proj3Mat(AprojQ);
+
+    data = {
+      A, Omega, Y, Q, R, Qt, B, Utilde, Sigma, sigmas, Vt, U,
+      Uk, UtildeK, SigK, VtK, Ahat, captured,
+      aCols3, yCols3, yNorm3, qCols3, uCols3, aProjQ3
+    };
+  }
+
+  generateProblem();
+
+  // =========================================================================
+  // 2. TIMELINE & SCENE DEFINITIONS
+  // =========================================================================
+  const SCENES = [
+    { id: 0, dur: 3.4, tag: "A",       math: "A",              sub: "low-rank matrix" },
+    { id: 1, dur: 4.5, tag: "AΩ",      math: "Y = A Ω",        sub: "random sketch" },
+    { id: 2, dur: 4.0, tag: "QR",      math: "Q, R = qr(Y)",   sub: "orthonormal basis" },
+    { id: 3, dur: 4.0, tag: "QᵀA",     math: "B = Qᵀ A",       sub: "subspace projection" },
+    { id: 4, dur: 4.3, tag: "SVD(B)",  math: "B = Ũ Σ Vᵀ",     sub: "tiny SVD" },
+    { id: 5, dur: 5.2, tag: "UΣVᵀ",    math: "A ≈ U Σ Vᵀ",     sub: "lift & reconstruct" },
+  ];
+
+  const TOTAL_DUR = SCENES.reduce((acc, s) => acc + s.dur, 0);
+  let curTime = 0;
+  let playing = true;
+  let speed = 1.0;
+  let camAngle = 0.55;
+  let lastTs = performance.now();
+
+  function getSceneAt(t) {
+    let acc = 0;
+    for (let i = 0; i < SCENES.length; i++) {
+      const end = acc + SCENES[i].dur;
+      if (t < end || i === SCENES.length - 1) {
+        const local = Math.max(0, Math.min(1, (t - acc) / SCENES[i].dur));
+        return { index: i, local, scene: SCENES[i] };
+      }
+      acc = end;
+    }
+    return { index: 0, local: 0, scene: SCENES[0] };
+  }
+
+  function sceneStartTime(idx) {
+    let acc = 0;
+    for (let i = 0; i < idx; i++) acc += SCENES[i].dur;
+    return acc;
+  }
+
+  // =========================================================================
+  // 3. UI BINDINGS
+  // =========================================================================
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d");
+  const formulaMath = document.getElementById("formulaMath");
+  const formulaSub = document.getElementById("formulaSub");
+  const sceneCounter = document.getElementById("sceneCounter");
+  const playBtn = document.getElementById("playBtn");
+  const playIcon = document.getElementById("playIcon");
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const speedBtn = document.getElementById("speedBtn");
+  const regenBtn = document.getElementById("regenBtn");
+  const scrubber = document.getElementById("scrubber");
+  const trackFill = document.getElementById("trackFill");
+  const thumb = document.getElementById("thumb");
+  const ticksEl = document.getElementById("ticks");
+  const chapterDots = document.getElementById("chapterDots");
+
+  // Build chapter ticks & tags
+  let accPct = 0;
+  SCENES.forEach((s, i) => {
+    if (i > 0) {
+      const tick = document.createElement("div");
+      tick.className = "tick";
+      tick.style.left = `${(accPct / TOTAL_DUR) * 100}%`;
+      ticksEl.appendChild(tick);
+    }
+    const tag = document.createElement("span");
+    tag.className = "chapter-tag";
+    tag.textContent = s.tag;
+    tag.onclick = () => { curTime = sceneStartTime(i) + 0.01; };
+    chapterDots.appendChild(tag);
+    accPct += s.dur;
+  });
+
+  function updatePlayIcon() {
+    playIcon.innerHTML = playing
+      ? '<path d="M6 4h4v16H6zm8 0h4v16h-4z"/>'
+      : '<path d="M8 5v14l11-7z"/>';
+  }
+
+  playBtn.onclick = () => {
+    if (!playing && curTime >= TOTAL_DUR - 0.05) curTime = 0;
+    playing = !playing;
+    updatePlayIcon();
+  };
+
+  prevBtn.onclick = () => {
+    const { index, local } = getSceneAt(curTime);
+    const target = local > 0.15 ? index : Math.max(0, index - 1);
+    curTime = sceneStartTime(target);
+  };
+
+  nextBtn.onclick = () => {
+    const { index } = getSceneAt(curTime);
+    const target = Math.min(SCENES.length - 1, index + 1);
+    curTime = sceneStartTime(target);
+  };
+
+  const speeds = [0.7, 1.0, 1.5];
+  let speedIdx = 1;
+  speedBtn.onclick = () => {
+    speedIdx = (speedIdx + 1) % speeds.length;
+    speed = speeds[speedIdx];
+    speedBtn.textContent = `${speed.toFixed(1)}×`;
+  };
+
+  regenBtn.onclick = () => {
+    generateProblem();
+  };
+
+  let dragging = false;
+  function scrubTo(clientX) {
+    const rect = scrubber.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    curTime = frac * TOTAL_DUR;
+  }
+  scrubber.addEventListener("pointerdown", e => {
+    dragging = true;
+    scrubber.setPointerCapture(e.pointerId);
+    scrubTo(e.clientX);
+  });
+  scrubber.addEventListener("pointermove", e => { if (dragging) scrubTo(e.clientX); });
+  scrubber.addEventListener("pointerup", () => { dragging = false; });
+
+  window.addEventListener("keydown", e => {
+    if (e.code === "Space") { e.preventDefault(); playBtn.click(); }
+    if (e.code === "ArrowLeft") prevBtn.click();
+    if (e.code === "ArrowRight") nextBtn.click();
+  });
+
+  // =========================================================================
+  // 4. EASING & COLOR PALETTE HELPERS
+  // =========================================================================
+  const clamp01 = x => Math.max(0, Math.min(1, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOut = t => 1 - Math.pow(1 - clamp01(t), 3);
+  const easeInOut = t => {
+    t = clamp01(t);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const seg = (t, a, b) => clamp01((t - a) / (b - a));
+
+  const ROLES = {
+    A:      { pos: [56, 189, 248],  neg: [99, 102, 241],  glow: "#38bdf8", text: "#7dd3fc" },
+    Omega:  { pos: [251, 191, 36],  neg: [249, 115, 22],  glow: "#fbbf24", text: "#fde68a" },
+    Y:      { pos: [52, 211, 153],  neg: [16, 185, 129],  glow: "#34d399", text: "#6ee7b7" },
+    Q:      { pos: [34, 211, 238],  neg: [14, 165, 233],  glow: "#22d3ee", text: "#67e8f9" },
+    R:      { pos: [148, 163, 184], neg: [100, 116, 139], glow: "#94a3b8", text: "#cbd5e1" },
+    B:      { pos: [192, 132, 252], neg: [139, 92, 246],  glow: "#c084fc", text: "#e9d5ff" },
+    Utilde: { pos: [129, 140, 248], neg: [99, 102, 241],  glow: "#818cf8", text: "#c7d2fe" },
+    Sigma:  { pos: [250, 204, 21],  neg: [250, 204, 21],  glow: "#facc15", text: "#fef08a" },
+    Vt:     { pos: [251, 113, 133], neg: [225, 29, 72],   glow: "#fb7185", text: "#fecdd3" },
+    U:      { pos: [56, 189, 248],  neg: [34, 211, 238],  glow: "#38bdf8", text: "#bae6fd" },
+  };
+
+  function cellColor(val, maxAbs, role, alpha = 1) {
+    const norm = Math.min(1, Math.abs(val) / (maxAbs || 1));
+    const intensity = Math.pow(norm, 0.72);
+    const rgb = val >= 0 ? role.pos : role.neg;
+    const base = [15, 23, 42];
+    const r = Math.round(lerp(base[0], rgb[0], intensity));
+    const g = Math.round(lerp(base[1], rgb[1], intensity));
+    const b = Math.round(lerp(base[2], rgb[2], intensity));
+    // Subtle brightness difference for negative entries
+    const negDim = val < 0 ? 0.78 : 1.0;
+    return `rgba(${Math.round(r * negDim)}, ${Math.round(g * negDim)}, ${Math.round(b * negDim)}, ${alpha})`;
+  }
+
+  function maxAbsOf(mat) {
+    let m = 1e-6;
+    for (let i = 0; i < mat.length; i++)
+      for (let j = 0; j < mat[0].length; j++)
+        if (Math.abs(mat[i][j]) > m) m = Math.abs(mat[i][j]);
+    return m;
+  }
+
+  // =========================================================================
+  // 5. MATRIX DRAWING ENGINE
+  // =========================================================================
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+  }
+
+  function drawMatrix(mat, cx, cy, cs, roleKey, opts = {}) {
+    const rows = mat.length, cols = mat[0].length;
+    const {
+      alpha = 1,
+      label = "",
+      dimText = "",
+      highlightCol = -1,
+      highlightRow = -1,
+      colProgress = null, // array [0..1] per column
+      rowProgress = null, // array [0..1] per row
+      dimColsAfter = -1,
+      dimRowsAfter = -1,
+      diagBars = false,
+      kBox = null, // { r, c }
+      isTransposeMorph = 0, // visual subtle indicator
+    } = opts;
+
+    if (alpha <= 0.01) return null;
+
+    const role = ROLES[roleKey] || ROLES.A;
+    const gap = Math.max(1.2, cs * 0.12);
+    const w = cols * cs;
+    const h = rows * cs;
+    const x0 = cx - w / 2;
+    const y0 = cy - h / 2;
+    const mAbs = opts.maxAbs || maxAbsOf(mat);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Soft glass backdrop
+    const pad = Math.max(4, cs * 0.36);
+    roundRect(ctx, x0 - pad, y0 - pad, w + pad * 2, h + pad * 2, Math.max(6, cs * 0.4));
+    ctx.fillStyle = "rgba(10, 16, 30, 0.72)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+    ctx.stroke();
+
+    // Subtle bracket corners
+    const br = Math.min(7, cs * 0.45);
+    ctx.strokeStyle = role.glow;
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = alpha * 0.65;
+    ctx.beginPath();
+    // Left bracket
+    ctx.moveTo(x0 - pad + br, y0 - pad);
+    ctx.lineTo(x0 - pad, y0 - pad);
+    ctx.lineTo(x0 - pad, y0 + h + pad);
+    ctx.lineTo(x0 - pad + br, y0 + h + pad);
+    // Right bracket
+    ctx.moveTo(x0 + w + pad - br, y0 - pad);
+    ctx.lineTo(x0 + w + pad, y0 - pad);
+    ctx.lineTo(x0 + w + pad, y0 + h + pad);
+    ctx.lineTo(x0 + w + pad - br, y0 + h + pad);
+    ctx.stroke();
+
+    ctx.globalAlpha = alpha;
+
+    // Cells
+    const cellW = cs - gap;
+    const rad = Math.max(1.5, cellW * 0.22);
+
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < cols; j++) {
+        let cellAlpha = 1;
+        if (colProgress && colProgress[j] !== undefined) cellAlpha *= colProgress[j];
+        if (rowProgress && rowProgress[i] !== undefined) cellAlpha *= rowProgress[i];
+        if (dimColsAfter >= 0 && j >= dimColsAfter) cellAlpha *= 0.22;
+        if (dimRowsAfter >= 0 && i >= dimRowsAfter) cellAlpha *= 0.22;
+
+        const px = x0 + j * cs + gap / 2;
+        const py = y0 + i * cs + gap / 2;
+
+        if (cellAlpha <= 0.02) {
+          roundRect(ctx, px, py, cellW, cellW, rad);
+          ctx.fillStyle = "rgba(30, 41, 59, 0.35)";
+          ctx.fill();
+          continue;
+        }
+
+        const val = mat[i][j];
+        roundRect(ctx, px, py, cellW, cellW, rad);
+
+        if (diagBars && i === j) {
+          const ratio = Math.min(1, Math.abs(val) / (mAbs || 1));
+          ctx.fillStyle = `rgba(250, 204, 21, ${(0.25 + 0.75 * ratio) * cellAlpha})`;
+          ctx.fill();
+          if (cellAlpha > 0.4) {
+            ctx.shadowColor = "rgba(250, 204, 21, 0.55)";
+            ctx.shadowBlur = 8 * ratio;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        } else {
+          ctx.fillStyle = cellColor(val, mAbs, role, cellAlpha);
+          ctx.fill();
+        }
+
+        // Highlight active row or column
+        const isHi = (j === highlightCol) || (i === highlightRow);
+        if (isHi) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Optional rank-k selection box
+    if (kBox) {
+      const bw = kBox.c * cs;
+      const bh = kBox.r * cs;
+      roundRect(ctx, x0 - 1.5, y0 - 1.5, bw + 3, bh + 3, 4);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Labels above & below
+    if (label) {
+      ctx.font = `600 ${Math.max(12, Math.min(16, cs * 0.95))}px "SF Mono", ui-monospace, monospace`;
+      ctx.fillStyle = role.text;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(label, cx, y0 - pad - 6);
+    }
+
+    if (dimText) {
+      ctx.font = `500 ${Math.max(10, Math.min(12, cs * 0.7))}px "SF Mono", ui-monospace, monospace`;
+      ctx.fillStyle = "rgba(148, 163, 184, 0.75)";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(dimText, cx, y0 + h + pad + 6);
+    }
+
+    ctx.restore();
+    return { x0, y0, w, h, cx, cy, cs };
+  }
+
+  function drawOp(sym, x, y, alpha = 1, size = 18) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.font = `500 ${size}px -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(sym, x, y);
+    ctx.restore();
+  }
+
+  function drawFlowArcs(srcBox, dstBox, activeCol, color, alpha, cs) {
+    if (!srcBox || !dstBox || alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    const dstX = dstBox.x0 + (activeCol + 0.5) * cs;
+    for (let r = 0; r < 4; r++) {
+      const frac = (r + 0.5) / 4;
+      const sx = srcBox.x0 + srcBox.w + 4;
+      const sy = srcBox.y0 + frac * srcBox.h;
+      const dy = dstBox.y0 + frac * dstBox.h;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.bezierCurveTo(lerp(sx, dstX, 0.45), sy - 14, lerp(sx, dstX, 0.55), dy + 14, dstX, dy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 6. 3D COLUMN-SPACE GEOMETRY VISUALIZER
+  // =========================================================================
+  function project3D(pt, cx, cy, scale, yaw, pitch) {
+    const [x, y, z] = pt;
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    const x1 = x * cosY - z * sinY;
+    const z1 = x * sinY + z * cosY;
+    const y2 = y * cosP - z1 * sinP;
+    const z2 = y * sinP + z1 * cosP;
+    const persp = 4.2 / (4.2 + z2 * 0.45);
+    return [cx + x1 * scale * persp, cy - y2 * scale * persp, z2];
+  }
+
+  function drawArrow3D(p0, p1, color, width = 2, alpha = 1, dashed = false) {
+    if (alpha <= 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+    const len = Math.hypot(dx, dy);
+    if (len > 8) {
+      const ux = dx / len, uy = dy / len;
+      const ah = Math.min(8, width * 3.4);
+      ctx.beginPath();
+      ctx.moveTo(p1[0], p1[1]);
+      ctx.lineTo(p1[0] - ux * ah - uy * ah * 0.45, p1[1] - uy * ah + ux * ah * 0.45);
+      ctx.lineTo(p1[0] - ux * ah + uy * ah * 0.45, p1[1] - uy * ah - ux * ah * 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function renderSubspace(rx, ry, rw, rh, sceneIdx, local) {
+    const cx = rx + rw / 2;
+    const cy = ry + rh / 2 + 8;
+    const scale = Math.min(rw, rh) * 0.25;
+    const yaw = camAngle;
+    const pitch = 0.42;
+
+    const p3 = pt => project3D(pt, cx, cy, scale, yaw, pitch);
+    const origin = p3([0, 0, 0]);
+
+    // Panel framing
+    ctx.save();
+    roundRect(ctx, rx, ry, rw, rh, 16);
+    ctx.fillStyle = "rgba(10, 16, 30, 0.42)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.1)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.font = `600 10px "SF Mono", ui-monospace, monospace`;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.6)";
+    ctx.textAlign = "center";
+    ctx.fillText("COLUMN SPACE  ℝᵐ", cx, ry + 22);
+    ctx.restore();
+
+    // Faint 2D low-rank subspace plane (x-y plane in P3 coords)
+    const planeR = 1.45;
+    const corners = [
+      p3([-planeR, -planeR, 0]),
+      p3([ planeR, -planeR, 0]),
+      p3([ planeR,  planeR, 0]),
+      p3([-planeR,  planeR, 0]),
+    ];
+    ctx.save();
+    ctx.beginPath();
+    corners.forEach((c, idx) => idx === 0 ? ctx.moveTo(c[0], c[1]) : ctx.lineTo(c[0], c[1]));
+    ctx.closePath();
+    ctx.fillStyle = sceneIdx >= 5 ? "rgba(56, 189, 248, 0.09)" : "rgba(56, 189, 248, 0.05)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Subtle grid lines on the subspace plane
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+    for (let g = -1; g <= 1; g += 0.5) {
+      const a1 = p3([g * planeR, -planeR, 0]), a2 = p3([g * planeR, planeR, 0]);
+      const b1 = p3([-planeR, g * planeR, 0]), b2 = p3([planeR, g * planeR, 0]);
+      ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(a2[0], a2[1]); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Scale A's column cloud nicely into [-1.3, 1.3]
+    const maxA = data.aCols3.reduce((m, v) => Math.max(m, Math.hypot(v[0], v[1], v[2])), 1e-6);
+    const aScale = 1.25 / maxA;
+
+    // 1) Columns of A (blue points / rays)
+    const projT = sceneIdx === 3 ? easeInOut(seg(local, 0.25, 0.85)) : (sceneIdx > 3 ? 1 : 0);
+    const showA = sceneIdx === 0 ? easeOut(seg(local, 0.05, 0.45)) : 1;
+    data.aCols3.forEach((v, idx) => {
+      const pt = [v[0] * aScale, v[1] * aScale, v[2] * aScale];
+      const qpt = [data.aProjQ3[idx][0] * aScale, data.aProjQ3[idx][1] * aScale, data.aProjQ3[idx][2] * aScale];
+      const curPt = [
+        lerp(pt[0], qpt[0], projT * 0.9),
+        lerp(pt[1], qpt[1], projT * 0.9),
+        lerp(pt[2], qpt[2], projT * 0.9)
+      ];
+      const pEnd = p3(curPt);
+      const pOrig = p3(pt);
+
+      ctx.save();
+      ctx.globalAlpha = showA * (sceneIdx === 0 ? 0.85 : 0.45);
+      // Drop line when projecting in Scene 3
+      if (sceneIdx === 3 && projT > 0.05) {
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.5)";
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(pOrig[0], pOrig[1]); ctx.lineTo(pEnd[0], pEnd[1]); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.fillStyle = sceneIdx >= 3 && projT > 0.5 ? "#c084fc" : "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(pEnd[0], pEnd[1], sceneIdx === 0 ? 4.2 : 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 2) Random Sketch Y vectors (Scene 1) -> Morph to Q (Scene 2)
+    if (sceneIdx === 1) {
+      for (let j = 0; j < L; j++) {
+        const grow = easeOut(seg(local, 0.22 + j * 0.17, 0.48 + j * 0.17));
+        if (grow <= 0) continue;
+        const v = data.yNorm3[j];
+        const pEnd = p3([v[0] * grow, v[1] * grow, v[2] * grow]);
+        drawArrow3D(origin, pEnd, "#34d399", 2.4, grow);
+        if (grow > 0.7) {
+          ctx.save();
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = `600 10px "SF Mono", monospace`;
+          ctx.fillText(`y${j + 1}`, pEnd[0] + 6, pEnd[1] - 4);
+          ctx.restore();
+        }
+      }
+    }
+
+    // 3) Orthonormalizing Y -> Q (Scene 2), persistent Q in Scene 3
+    if (sceneIdx === 2 || sceneIdx === 3) {
+      for (let j = 0; j < L; j++) {
+        const morph = sceneIdx === 2 ? easeInOut(seg(local, 0.15 + j * 0.2, 0.55 + j * 0.2)) : 1;
+        const yv = data.yNorm3[j];
+        const qv = data.qCols3[j];
+        const cur = [
+          lerp(yv[0], qv[0] * 1.12, morph),
+          lerp(yv[1], qv[1] * 1.12, morph),
+          lerp(yv[2], qv[2] * 1.12, morph),
+        ];
+        const pEnd = p3(cur);
+        const col = morph > 0.5 ? "#22d3ee" : "#34d399";
+        drawArrow3D(origin, pEnd, col, 2.5, sceneIdx === 3 ? 0.75 : 0.95);
+        ctx.save();
+        ctx.fillStyle = morph > 0.5 ? "#67e8f9" : "#6ee7b7";
+        ctx.font = `600 10px "SF Mono", monospace`;
+        ctx.fillText(morph > 0.5 ? `q${j + 1}` : `y${j + 1}`, pEnd[0] + 6, pEnd[1] - 4);
+        ctx.restore();
+      }
+    }
+
+    // 4) Rotating Q -> Principal Axes U = Q * Utilde (Scene 4 & Scene 5)
+    if (sceneIdx === 4 || sceneIdx === 5) {
+      const rot = sceneIdx === 4 ? easeInOut(seg(local, 0.2, 0.78)) : 1;
+      const drop3rd = sceneIdx === 4 ? seg(local, 0.72, 0.95) : 1;
+      for (let j = 0; j < L; j++) {
+        const qv = data.qCols3[j];
+        const uv = data.uCols3[j];
+        const cur = [
+          lerp(qv[0] * 1.12, uv[0] * 1.18, rot),
+          lerp(qv[1] * 1.12, uv[1] * 1.18, rot),
+          lerp(qv[2] * 1.12, uv[2] * 1.18, rot),
+        ];
+        const pEnd = p3(cur);
+        const alpha = j < K ? 1 : (1 - drop3rd * 0.8);
+        const col = j < K ? (rot > 0.5 ? "#facc15" : "#22d3ee") : "#64748b";
+        drawArrow3D(origin, pEnd, col, j < K ? 2.8 : 1.5, alpha, j >= K);
+        if (alpha > 0.3) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = j < K ? "#fef08a" : "#94a3b8";
+          ctx.font = `600 10px "SF Mono", monospace`;
+          ctx.fillText(rot > 0.5 ? `u${j + 1}` : `q${j + 1}`, pEnd[0] + 6, pEnd[1] - 4);
+          ctx.restore();
+        }
+      }
+
+      // Draw singular-value variance ellipse along u1, u2
+      const ellAlpha = sceneIdx === 4 ? easeOut(seg(local, 0.55, 0.9)) : 0.85;
+      if (ellAlpha > 0.02) {
+        const r1 = 1.18, r2 = 1.18 * (data.sigmas[1] / (data.sigmas[0] || 1));
+        const u1 = data.uCols3[0], u2 = data.uCols3[1];
+        ctx.save();
+        ctx.globalAlpha = ellAlpha * 0.55;
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let a = 0; a <= 48; a++) {
+          const th = (a / 48) * Math.PI * 2;
+          const c = Math.cos(th) * r1, s = Math.sin(th) * r2;
+          const ep = p3([
+            u1[0] * c + u2[0] * s,
+            u1[1] * c + u2[1] * s,
+            u1[2] * c + u2[2] * s,
+          ]);
+          if (a === 0) ctx.moveTo(ep[0], ep[1]);
+          else ctx.lineTo(ep[0], ep[1]);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 7. MAIN SCENE CHOREOGRAPHY RENDERER
+  // =========================================================================
+  function renderFrame() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle background dot grid
+    ctx.fillStyle = "rgba(148, 163, 184, 0.08)";
+    const step = 32;
+    for (let gx = step; gx < W; gx += step) {
+      for (let gy = step; gy < H; gy += step) {
+        ctx.fillRect(gx, gy, 1.2, 1.2);
+      }
+    }
+
+    const { index: sceneIdx, local, scene } = getSceneAt(curTime);
+
+    // Update HUD text
+    if (formulaMath.textContent !== scene.math) {
+      formulaMath.textContent = scene.math;
+      formulaSub.textContent = scene.sub;
+      sceneCounter.textContent = `0${sceneIdx + 1} / 06`;
+    }
+    const tags = chapterDots.children;
+    for (let i = 0; i < tags.length; i++) {
+      tags[i].classList.toggle("active", i === sceneIdx);
+    }
+
+    const pct = (curTime / TOTAL_DUR) * 100;
+    trackFill.style.width = `${pct}%`;
+    thumb.style.left = `${pct}%`;
+
+    // Split viewport cleanly into Matrix Zone (left) & Geometry Zone (right)
+    const topY = 74;
+    const botY = H - 88;
+    const availH = Math.max(200, botY - topY);
+    const wide = W >= 860;
+
+    const mZone = wide
+      ? { x: 28, y: topY, w: W * 0.66 - 28, h: availH }
+      : { x: 20, y: topY, w: W - 40, h: availH * 0.56 };
+
+    const gZone = wide
+      ? { x: W * 0.68, y: topY, w: W - W * 0.68 - 26, h: availH }
+      : { x: 20, y: topY + availH * 0.59, w: W - 40, h: availH * 0.41 };
+
+    const mcx = mZone.x + mZone.w / 2;
+    const mcy = mZone.y + mZone.h / 2;
+    const cs = Math.max(7, Math.min(mZone.w / 38, mZone.h / 17.5, 22));
+
+    // Render 3D Column Space
+    renderSubspace(gZone.x, gZone.y, gZone.w, gZone.h, sceneIdx, local);
+
+    // -----------------------------------------------------------------------
+    // MATRIX CHOREOGRAPHY PER SCENE
+    // -----------------------------------------------------------------------
+
+    // SCENE 0: Input Matrix A (m x n)
+    if (sceneIdx === 0) {
+      const aAlpha = easeOut(seg(local, 0, 0.35));
+      const scalePop = lerp(0.92, 1.0, easeOut(seg(local, 0, 0.4)));
+      drawMatrix(data.A, mcx, mcy, cs * 1.18 * scalePop, "A", {
+        alpha: aAlpha,
+        label: "A",
+        dimText: "m × n",
+      });
+    }
+
+    // SCENE 1: Random Projection Y = A * Omega
+    else if (sceneIdx === 1) {
+      const slide = easeInOut(seg(local, 0, 0.28));
+      const omIn = easeOut(seg(local, 0.1, 0.35));
+      const yIn = easeOut(seg(local, 0.18, 0.38));
+
+      // Compute which column of Omega -> Y is actively sweeping
+      const sweep = seg(local, 0.25, 0.88);
+      const activeCol = sweep > 0 && sweep < 1 ? Math.min(L - 1, Math.floor(sweep * L)) : -1;
+      const colProg = [0, 0, 0].map((_, j) => clamp01((sweep * L - j) * 1.6));
+
+      const ax = lerp(mcx, mcx - 9.5 * cs, slide);
+      const ox = mcx + 1.5 * cs;
+      const yx = mcx + 10.5 * cs;
+
+      const boxA = drawMatrix(data.A, ax, mcy, cs, "A", {
+        alpha: 1,
+        label: "A",
+        dimText: "m × n",
+      });
+      drawOp("×", mcx - 3.0 * cs, mcy, omIn, cs * 1.2);
+      const boxOm = drawMatrix(data.Omega, ox, mcy, cs, "Omega", {
+        alpha: omIn,
+        label: "Ω",
+        dimText: "n × ℓ",
+        highlightCol: activeCol,
+      });
+      drawOp("=", mcx + 6.0 * cs, mcy, yIn, cs * 1.2);
+      const boxY = drawMatrix(data.Y, yx, mcy, cs, "Y", {
+        alpha: yIn,
+        label: "Y",
+        dimText: "m × ℓ",
+        highlightCol: activeCol,
+        colProgress: colProg,
+      });
+
+      if (activeCol >= 0) {
+        drawFlowArcs(boxOm, boxY, activeCol, "#34d399", 0.9, cs);
+        drawFlowArcs(boxA, boxOm, activeCol, "#fbbf24", 0.45, cs);
+      }
+    }
+
+    // SCENE 2: Orthonormalization Q, R = qr(Y)
+    else if (sceneIdx === 2) {
+      const split = easeInOut(seg(local, 0.15, 0.55));
+      const fadeY = 1 - easeInOut(seg(local, 0.25, 0.55));
+      const showQR = easeOut(seg(local, 0.22, 0.52));
+
+      const yx = lerp(mcx, mcx - 8.5 * cs, split);
+      const qx = lerp(yx, mcx + 1.5 * cs, split);
+      const rx = lerp(qx, mcx + 8.5 * cs, split);
+
+      if (fadeY > 0.02) {
+        drawMatrix(data.Y, yx, mcy, cs * 1.05, "Y", {
+          alpha: fadeY,
+          label: "Y",
+          dimText: "m × ℓ",
+        });
+        drawOp("→", mcx - 3.5 * cs, mcy, showQR * fadeY, cs * 1.2);
+      }
+
+      // Column-by-column Gram-Schmidt glow on Q
+      const gsT = seg(local, 0.3, 0.9);
+      const activeCol = gsT > 0 && gsT < 1 ? Math.min(L - 1, Math.floor(gsT * L)) : -1;
+      const colProg = [0, 0, 0].map((_, j) => clamp01((gsT * L - j) * 1.5 + 0.15));
+
+      drawMatrix(data.Q, lerp(mcx, mcx - 3.2 * cs, easeInOut(seg(local, 0.55, 0.9))), mcy, cs * 1.05, "Q", {
+        alpha: showQR,
+        label: "Q",
+        dimText: "m × ℓ  (QᵀQ = I)",
+        highlightCol: activeCol,
+        colProgress: colProg,
+      });
+
+      // R appears cleanly then fades slightly as unneeded
+      const rFade = showQR * (1 - 0.65 * easeInOut(seg(local, 0.72, 0.98)));
+      drawMatrix(data.R, lerp(rx, mcx + 4.5 * cs, easeInOut(seg(local, 0.55, 0.9))), mcy, cs * 1.05, "R", {
+        alpha: rFade,
+        label: "R",
+        dimText: "ℓ × ℓ",
+      });
+    }
+
+    // SCENE 3: Subspace Projection B = Q^T * A
+    else if (sceneIdx === 3) {
+      const morphT = easeInOut(seg(local, 0.05, 0.35));
+      const aIn = easeOut(seg(local, 0.15, 0.42));
+      const sweep = seg(local, 0.35, 0.88);
+      const activeRow = sweep > 0 && sweep < 1 ? Math.min(L - 1, Math.floor(sweep * L)) : -1;
+      const rowProg = [0, 0, 0].map((_, i) => clamp01((sweep * L - i) * 1.6));
+
+      // Smoothly transition Q (m x l) -> Q^T (l x m)
+      const qtX = mcx - 10.5 * cs;
+      const aX  = mcx + 2.5 * cs;
+      const bX  = mcx + 13.0 * cs;
+
+      if (morphT < 0.45) {
+        drawMatrix(data.Q, lerp(mcx - 3.2 * cs, qtX, morphT * 2), mcy, cs, "Q", {
+          alpha: 1 - morphT * 2.2,
+          label: "Q",
+        });
+      }
+      if (morphT > 0.25) {
+        const boxQt = drawMatrix(data.Qt, qtX, mcy, cs, "Q", {
+          alpha: clamp01((morphT - 0.25) * 1.5),
+          label: "Qᵀ",
+          dimText: "ℓ × m",
+          highlightRow: activeRow,
+        });
+        drawOp("×", mcx - 3.4 * cs, mcy, aIn, cs * 1.1);
+        const boxA = drawMatrix(data.A, aX, mcy, cs, "A", {
+          alpha: aIn,
+          label: "A",
+          dimText: "m × n",
+        });
+        drawOp("=", mcx + 7.8 * cs, mcy, aIn, cs * 1.1);
+        const boxB = drawMatrix(data.B, bX, mcy, cs, "B", {
+          alpha: clamp01((sweep * 3) + 0.2),
+          label: "B",
+          dimText: "ℓ × n",
+          highlightRow: activeRow,
+          rowProgress: rowProg,
+        });
+        if (activeRow >= 0) {
+          drawFlowArcs(boxA, boxB, 4, "#c084fc", 0.7, cs);
+        }
+      }
+    }
+
+    // SCENE 4: Tiny SVD B = Utilde * Sigma * Vt (+ Rank-k Truncation)
+    else if (sceneIdx === 4) {
+      const factor = easeInOut(seg(local, 0.15, 0.55));
+      const showFactors = easeOut(seg(local, 0.22, 0.52));
+      const trunc = easeInOut(seg(local, 0.72, 0.94));
+      const dimAfter = trunc > 0.2 ? K : -1;
+      const kBoxK = trunc > 0.4 ? { r: K, c: K } : null;
+
+      const bX = lerp(mcx, mcx - 11.5 * cs, factor);
+      drawMatrix(data.B, bX, mcy, cs * 1.15, "B", {
+        alpha: 1,
+        label: "B",
+        dimText: "ℓ × n",
+      });
+
+      if (showFactors > 0.02) {
+        drawOp("=", mcx - 5.2 * cs, mcy, showFactors, cs * 1.2);
+        drawMatrix(data.Utilde, mcx - 1.5 * cs, mcy, cs * 1.15, "Utilde", {
+          alpha: showFactors,
+          label: "Ũ",
+          dimText: trunc > 0.5 ? "ℓ × k" : "ℓ × ℓ",
+          dimColsAfter: dimAfter,
+          kBox: trunc > 0.4 ? { r: L, c: K } : null,
+        });
+        drawOp("·", mcx + 1.4 * cs, mcy, showFactors, cs * 1.2);
+        drawMatrix(data.Sigma, mcx + 4.2 * cs, mcy, cs * 1.15, "Sigma", {
+          alpha: showFactors,
+          label: "Σ",
+          dimText: trunc > 0.5 ? "k × k" : "ℓ × ℓ",
+          diagBars: true,
+          dimColsAfter: dimAfter,
+          dimRowsAfter: dimAfter,
+          kBox: kBoxK,
+        });
+        drawOp("·", mcx + 7.1 * cs, mcy, showFactors, cs * 1.2);
+        drawMatrix(data.Vt, mcx + 13.0 * cs, mcy, cs * 1.15, "Vt", {
+          alpha: showFactors,
+          label: "Vᵀ",
+          dimText: trunc > 0.5 ? "k × n" : "ℓ × n",
+          dimRowsAfter: dimAfter,
+          kBox: trunc > 0.4 ? { r: K, c: N } : null,
+        });
+      }
+    }
+
+    // SCENE 5: Lift Back U = Q * Utilde  --->  A ≈ U * Sigma * Vt
+    else if (sceneIdx === 5) {
+      const liftPhase = seg(local, 0.0, 0.42);
+      const finalPhase = easeInOut(seg(local, 0.36, 0.65));
+
+      if (finalPhase < 0.85) {
+        // Part 1: U = Q * Utilde_k
+        const alpha1 = 1 - finalPhase;
+        const sweep = seg(liftPhase, 0.25, 0.85);
+        const activeCol = sweep > 0 && sweep < 1 ? Math.min(K - 1, Math.floor(sweep * K)) : -1;
+        const colProg = [0, 0].map((_, j) => clamp01((sweep * K - j) * 1.6));
+
+        const boxQ = drawMatrix(data.Q, mcx - 9.0 * cs, mcy, cs * 1.05, "Q", {
+          alpha: alpha1,
+          label: "Q",
+          dimText: "m × ℓ",
+        });
+        drawOp("×", mcx - 5.8 * cs, mcy, alpha1, cs * 1.2);
+        const boxUt = drawMatrix(data.UtildeK, mcx - 2.6 * cs, mcy, cs * 1.05, "Utilde", {
+          alpha: alpha1,
+          label: "Ũ",
+          dimText: "ℓ × k",
+          highlightCol: activeCol,
+        });
+        drawOp("=", mcx + 0.6 * cs, mcy, alpha1, cs * 1.2);
+        const boxU = drawMatrix(data.Uk, mcx + 4.0 * cs, mcy, cs * 1.05, "U", {
+          alpha: alpha1,
+          label: "U",
+          dimText: "m × k",
+          highlightCol: activeCol,
+          colProgress: colProg,
+        });
+        if (activeCol >= 0) drawFlowArcs(boxUt, boxU, activeCol, "#38bdf8", alpha1, cs);
+      }
+
+      if (finalPhase > 0.05) {
+        // Part 2: A ≈ U * Sigma * Vt
+        const a2 = finalPhase;
+        const recon = easeInOut(seg(local, 0.62, 0.92));
+
+        drawMatrix(data.Uk, mcx - 13.5 * cs, mcy, cs, "U", {
+          alpha: a2,
+          label: "U",
+          dimText: "m × k",
+        });
+        drawOp("·", mcx - 11.4 * cs, mcy, a2, cs * 1.2);
+        drawMatrix(data.SigK, mcx - 9.3 * cs, mcy, cs, "Sigma", {
+          alpha: a2,
+          label: "Σ",
+          dimText: "k × k",
+          diagBars: true,
+        });
+        drawOp("·", mcx - 7.1 * cs, mcy, a2, cs * 1.2);
+        drawMatrix(data.VtK, mcx - 1.3 * cs, mcy, cs, "Vt", {
+          alpha: a2,
+          label: "Vᵀ",
+          dimText: "k × n",
+        });
+        drawOp("≈", mcx + 4.5 * cs, mcy, a2, cs * 1.3);
+
+        // Reconstructed Ahat glowing in
+        const colProg = Array.from({ length: N }, (_, j) => clamp01(recon * (N + 1) - j));
+        drawMatrix(data.Ahat, mcx + 10.6 * cs, mcy, cs, "A", {
+          alpha: a2,
+          label: "Â",
+          dimText: `m × n  (${data.captured.toFixed(1)}%)`,
+          colProgress: colProg,
+        });
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8. ANIMATION LOOP
+  // =========================================================================
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    camAngle += dt * 0.22;
+
+    if (playing && !dragging) {
+      curTime += dt * speed;
+      if (curTime >= TOTAL_DUR) {
+        curTime = 0; // seamless cinematic loop
+      }
+    }
+
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
+
+  updatePlayIcon();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
