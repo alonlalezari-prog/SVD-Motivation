@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SVD: The Rank-1 Geometry</title>
+<style>
+  :root {
+    --bg: #07090e;
+    --stage-bg: #0c1018;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --x-col: #f8fafc;
+    --v-col: #38bdf8;
+    --s-col: #fbbf24;
+    --u-col: #fb7185;
+    --ax-col: #34d399;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    user-select: none;
+    overflow-x: hidden;
+  }
+
+  .cinema-shell {
+    width: 100%;
+    max-width: 1120px;
+    background: var(--stage-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Top Equation Bar */
+  .eq-header {
+    padding: 18px 28px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: rgba(255, 255, 255, 0.015);
+    flex-wrap: wrap;
+  }
+
+  .film-title {
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .equation-bar {
+    font-family: "Georgia", "Times New Roman", serif;
+    font-size: clamp(18px, 2.3vw, 25px);
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .tok {
+    transition: opacity 0.35s ease, transform 0.35s ease, filter 0.35s ease;
+    display: inline-block;
+    padding: 2px 3px;
+    border-radius: 5px;
+  }
+  .tok.dim { opacity: 0.22; }
+  .tok.lit { opacity: 1; transform: translateY(-1px); }
+
+  .c-ax { color: var(--ax-col); }
+  .c-x  { color: var(--x-col); }
+  .c-v  { color: var(--v-col); }
+  .c-s  { color: var(--s-col); }
+  .c-u  { color: var(--u-col); }
+  .c-op { color: #94a3b8; }
+
+  .tok.lit.c-ax { text-shadow: 0 0 18px rgba(52, 211, 153, 0.55); }
+  .tok.lit.c-v  { text-shadow: 0 0 18px rgba(56, 189, 248, 0.55); }
+  .tok.lit.c-s  { text-shadow: 0 0 18px rgba(251, 191, 36, 0.55); }
+  .tok.lit.c-u  { text-shadow: 0 0 18px rgba(251, 113, 133, 0.55); }
+
+  sub, sup { font-size: 0.62em; line-height: 0; }
+
+  /* Canvas Stage */
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1120 / 540;
+    background: radial-gradient(circle at 50% 48%, #121826 0%, #0b0f17 75%);
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Minimal Subtitle Pill */
+  .subtitle-overlay {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(7, 9, 14, 0.78);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    padding: 7px 18px;
+    border-radius: 999px;
+    font-size: clamp(12px, 1.35vw, 14.5px);
+    color: #e2e8f0;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+    white-space: nowrap;
+    transition: opacity 0.3s ease;
+  }
+
+  .rank-toggle {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: rgba(12, 16, 24, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .rank-toggle.visible { display: flex; }
+  .rank-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+  .rank-btn.active {
+    background: rgba(52, 211, 153, 0.18);
+    color: var(--ax-col);
+  }
+
+  /* Controls Bar */
+  .controls {
+    padding: 12px 22px 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .timeline-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .scrubber {
+    position: relative;
+    flex: 1;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  .track {
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    position: relative;
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--v-col), var(--s-col), var(--u-col), var(--ax-col));
+    border-radius: 999px;
+  }
+  .chapters {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .chap-dot {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #1e293b;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    transform: translate(-50%, -50%);
+  }
+
+  .btn-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .left-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  button.ctrl {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text);
+    padding: 6px 13px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  button.ctrl:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  button.ctrl.primary {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #e0f2fe;
+  }
+  button.ctrl.primary:hover {
+    background: rgba(56, 189, 248, 0.26);
+  }
+
+  .scene-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .scene-pill {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .scene-pill:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .scene-pill.active {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .time-label {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 78px;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+
+<div class="cinema-shell">
+  <!-- Dynamic Equation Header -->
+  <div class="eq-header">
+    <div class="film-title">SVD &middot; Rank-1 Essence</div>
+    <div class="equation-bar" id="eqBar">
+      <span class="tok c-ax" id="t-ax"><i>Ax</i></span>
+      <span class="tok c-op" id="t-eq">=</span>
+      <span class="tok c-u"  id="t-u1"><i>u</i><sub>1</sub></span>
+      <span class="tok c-s"  id="t-s1">&sigma;<sub>1</sub></span>
+      <span class="tok c-v"  id="t-v1">(<i>v</i><sub>1</sub><sup>T</sup><span class="c-x"><i>x</i></span>)</span>
+      <span class="tok c-op" id="t-plus">+</span>
+      <span class="tok c-u"  id="t-u2"><i>u</i><sub>2</sub></span>
+      <span class="tok c-s"  id="t-s2">&sigma;<sub>2</sub></span>
+      <span class="tok c-v"  id="t-v2">(<i>v</i><sub>2</sub><sup>T</sup><span class="c-x"><i>x</i></span>)</span>
+    </div>
+  </div>
+
+  <!-- Main Cinema Stage -->
+  <div class="stage-wrap">
+    <canvas id="stage"></canvas>
+    <div class="rank-toggle" id="rankToggle">
+      <span>Approx:</span>
+      <button class="rank-btn" id="btnRank1">Rank 1</button>
+      <button class="rank-btn active" id="btnRank2">Rank 2 (Exact)</button>
+    </div>
+    <div class="subtitle-overlay" id="subtitle">A linear transformation Ax</div>
+  </div>
+
+  <!-- Player Controls -->
+  <div class="controls">
+    <div class="timeline-row">
+      <div class="scrubber" id="scrubber">
+        <div class="track"><div class="fill" id="progressFill"></div></div>
+        <div class="chapters" id="chapters"></div>
+      </div>
+      <div class="time-label" id="timeLabel">0:00 / 0:34</div>
+    </div>
+
+    <div class="btn-row">
+      <div class="left-btns">
+        <button class="ctrl primary" id="playBtn">Pause</button>
+        <button class="ctrl" id="restartBtn">Replay</button>
+      </div>
+      <div class="scene-pills" id="scenePills"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const eqBar = document.getElementById('eqBar');
+  const subtitleEl = document.getElementById('subtitle');
+  const progressFill = document.getElementById('progressFill');
+  const timeLabel = document.getElementById('timeLabel');
+  const playBtn = document.getElementById('playBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const scrubber = document.getElementById('scrubber');
+  const chaptersEl = document.getElementById('chapters');
+  const scenePillsEl = document.getElementById('scenePills');
+  const rankToggle = document.getElementById('rankToggle');
+  const btnRank1 = document.getElementById('btnRank1');
+  const btnRank2 = document.getElementById('btnRank2');
+
+  // Logical coordinate layout
+  const W = 1120, H = 540;
+  const LEFT_C  = { x: 245, y: 280 };
+  const RIGHT_C = { x: 875, y: 280 };
+  const SCALE   = 68; // pixels per math unit
+
+  // Colors
+  const COL = {
+    x:  '#f8fafc',
+    v:  '#38bdf8',
+    s:  '#fbbf24',
+    u:  '#fb7185',
+    ax: '#34d399',
+    grid: 'rgba(148, 163, 184, 0.09)',
+    axis: 'rgba(148, 163, 184, 0.28)',
+    muted: 'rgba(148, 163, 184, 0.45)'
+  };
+
+  // Exact SVD definition in R^2
+  const deg = d => d * Math.PI / 180;
+  const v1 = { x: Math.cos(deg(25)),  y: Math.sin(deg(25)) };
+  const v2 = { x: Math.cos(deg(115)), y: Math.sin(deg(115)) };
+  const u1 = { x: Math.cos(deg(68)),  y: Math.sin(deg(68)) };
+  const u2 = { x: Math.cos(deg(-22)), y: Math.sin(deg(-22)) };
+  const sigma1 = 2.0;
+  const sigma2 = 0.62;
+
+  // Base input vector x
+  const defaultX = { x: 1.48 * Math.cos(deg(47)), y: 1.48 * Math.sin(deg(47)) };
+  let activeX = { ...defaultX };
+  let isDragging = false;
+  let interactiveRank = 2;
+
+  // Timeline (seconds)
+  const DURATION = 34.0;
+  const SCENES = [
+    { name: '1. Transform',   t: 0.0 },
+    { name: '2. Component 1', t: 4.5 },
+    { name: '3. Component 2', t: 13.0 },
+    { name: '4. Sum',         t: 19.5 },
+    { name: '5. Essence',     t: 25.0 },
+    { name: '6. Explore',     t: 32.5 }
+  ];
+
+  let currentTime = 0;
+  let playing = true;
+  let lastTimestamp = null;
+
+  // Build chapter markers & pills
+  SCENES.forEach((sc, idx) => {
+    const dot = document.createElement('div');
+    dot.className = 'chap-dot';
+    dot.style.left = `${(sc.t / DURATION) * 100}%`;
+    chaptersEl.appendChild(dot);
+
+    const pill = document.createElement('button');
+    pill.className = 'scene-pill';
+    pill.textContent = sc.name;
+    pill.addEventListener('click', () => {
+      currentTime = sc.t;
+      if (sc.t >= 32.5) {
+        playing = false;
+        updatePlayBtn();
+      }
+      render();
+    });
+    scenePillsEl.appendChild(pill);
+  });
+
+  // Math & easing helpers
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp01(t), 3);
+  const easeInOutCubic = t => {
+    t = clamp01(t);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const seg = (t, a, b, ease = easeInOutCubic) => ease(clamp01((t - a) / (b - a)));
+
+  const dot = (a, b) => a.x * b.x + a.y * b.y;
+  const mul = (v, s) => ({ x: v.x * s, y: v.y * s });
+  const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y });
+  const toScreen = (origin, v) => ({ x: origin.x + v.x * SCALE, y: origin.y - v.y * SCALE });
+
+  function computeSVD(xVec) {
+    const p1 = dot(v1, xVec);
+    const p2 = dot(v2, xVec);
+    const s1 = sigma1 * p1;
+    const s2 = sigma2 * p2;
+    const y1 = mul(u1, s1);
+    const y2 = mul(u2, s2);
+    const ax = add(y1, y2);
+    return { p1, p2, s1, s2, y1, y2, ax };
+  }
+
+  // Drawing primitives
+  function drawGrid(origin, radiusPx, title) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(origin.x, origin.y, radiusPx, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.stroke();
+    ctx.clip();
+
+    // Grid lines
+    ctx.strokeStyle = COL.grid;
+    ctx.lineWidth = 1;
+    for (let i = -4; i <= 4; i++) {
+      const gx = origin.x + i * SCALE;
+      const gy = origin.y - i * SCALE;
+      ctx.beginPath(); ctx.moveTo(gx, origin.y - radiusPx); ctx.lineTo(gx, origin.y + radiusPx); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(origin.x - radiusPx, gy); ctx.lineTo(origin.x + radiusPx, gy); ctx.stroke();
+    }
+
+    // Axes
+    ctx.strokeStyle = COL.axis;
+    ctx.beginPath();
+    ctx.moveTo(origin.x - radiusPx, origin.y); ctx.lineTo(origin.x + radiusPx, origin.y);
+    ctx.moveTo(origin.x, origin.y - radiusPx); ctx.lineTo(origin.x, origin.y + radiusPx);
+    ctx.stroke();
+
+    // Faint unit circle
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(origin.x, origin.y, SCALE, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Space title
+    ctx.save();
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+    ctx.font = '600 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(title.toUpperCase(), origin.x, origin.y - radiusPx - 14);
+    ctx.restore();
+  }
+
+  function drawArrow(p0, p1, color, width = 2.6, alpha = 1, glow = false, headSize = 10) {
+    if (alpha <= 0.01) return;
+    const dx = p1.x - p0.x, dy = p1.y - p0.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 2) return;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    if (glow) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+    }
+
+    const angle = Math.atan2(dy, dx);
+    const actualHead = Math.min(headSize, len * 0.45);
+    const tipBack = {
+      x: p1.x - Math.cos(angle) * (actualHead * 0.78),
+      y: p1.y - Math.sin(angle) * (actualHead * 0.78)
+    };
+
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(tipBack.x, tipBack.y);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(
+      p1.x - actualHead * Math.cos(angle - Math.PI / 7),
+      p1.y - actualHead * Math.sin(angle - Math.PI / 7)
+    );
+    ctx.lineTo(
+      p1.x - actualHead * Math.cos(angle + Math.PI / 7),
+      p1.y - actualHead * Math.sin(angle + Math.PI / 7)
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDashed(p0, p1, color, alpha = 1, dash = [5, 5], width = 1.5) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLine(p0, p1, color, width = 3, alpha = 1, glow = false) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    if (glow) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+    }
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMathLabel(text, sub, pos, color, alpha = 1, size = 16) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.font = `italic ${size}px Georgia, "Times New Roman", serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, pos.x, pos.y);
+    if (sub) {
+      const m = ctx.measureText(text).width;
+      ctx.font = `normal ${Math.round(size * 0.65)}px -apple-system, sans-serif`;
+      ctx.fillText(sub, pos.x + m * 0.55 + 3, pos.y + size * 0.28);
+    }
+    ctx.restore();
+  }
+
+  // Draw the transformed ellipse (image of unit circle under A)
+  function drawTransformedEllipse(origin, alpha = 1) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.04)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i <= 96; i++) {
+      const th = (i / 96) * Math.PI * 2;
+      const ux = { x: Math.cos(th), y: Math.sin(th) };
+      const res = computeSVD(ux).ax;
+      const pt = toScreen(origin, res);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Center Bridge: visual scalar meter for Projection -> Scaling -> Output strength
+  function drawBridgeRow(yCenter, label, projVal, sigVal, scalarVal, animProj, animScale, rowAlpha) {
+    if (rowAlpha <= 0.01) return;
+    const cx = W / 2;
+    const barMaxHalf = 74;
+    const unitPx = 28; // pixels per scalar unit in bridge
+
+    ctx.save();
+    ctx.globalAlpha = rowAlpha;
+
+    // Subtle card
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, cx - 96, yCenter - 52, 192, 104, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Header label
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+    ctx.font = '600 10.5px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx, yCenter - 33);
+
+    // Zero baseline
+    const baseY = yCenter + 4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath();
+    ctx.moveTo(cx - barMaxHalf, baseY);
+    ctx.lineTo(cx + barMaxHalf, baseY);
+    ctx.stroke();
+
+    // Animated length from projVal -> scalarVal
+    const currentVal = lerp(projVal * animProj, scalarVal, animScale);
+    const barW = Math.max(-barMaxHalf, Math.min(barMaxHalf, currentVal * unitPx));
+
+    // Blend color from cyan (projection) to amber (scaled)
+    const barColor = animScale > 0.3 ? COL.s : COL.v;
+    if (Math.abs(barW) > 1) {
+      ctx.strokeStyle = barColor;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = barColor;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(cx, baseY);
+      ctx.lineTo(cx + barW, baseY);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // Center tick
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(cx, baseY, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Readout text
+    ctx.font = '600 12px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    if (animScale < 0.15) {
+      ctx.fillStyle = COL.v;
+      ctx.fillText(`proj = ${projVal.toFixed(2)}`, cx, yCenter + 33);
+    } else {
+      ctx.fillStyle = COL.s;
+      ctx.fillText(`× σ (${sigVal.toFixed(2)})  →  ${scalarVal.toFixed(2)}`, cx, yCenter + 33);
+    }
+
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Equation token highlighter
+  function setEquationHighlight(activeIds) {
+    const tokens = eqBar.querySelectorAll('.tok');
+    tokens.forEach(tok => {
+      if (activeIds.includes(tok.id)) {
+        tok.classList.add('lit');
+        tok.classList.remove('dim');
+      } else {
+        tok.classList.remove('lit');
+        tok.classList.add('dim');
+      }
+    });
+  }
+
+  // Main render loop driven by currentTime
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+
+    ctx.save();
+    ctx.scale(canvas.width / W, canvas.height / H);
+    ctx.clearRect(0, 0, W, H);
+
+    const t = currentTime;
+
+    // Determine x vector (Scene 5 sweeps unit circle smoothly; Scene 6 uses draggable activeX)
+    let xVec = { ...defaultX };
+    if (t >= 25.0 && t < 32.5) {
+      const sweepProgress = seg(t, 25.4, 31.8, t => t);
+      const radBlend = seg(t, 25.0, 25.6);
+      const radius = lerp(1.48, 1.0, radBlend);
+      const angle = deg(47) + sweepProgress * Math.PI * 2;
+      xVec = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+    } else if (t >= 32.5) {
+      xVec = { ...activeX };
+    }
+
+    const svd = computeSVD(xVec);
+    const radiusPx = 198;
+
+    // Draw Left & Right spaces
+    drawGrid(LEFT_C, radiusPx, 'Input Space  ℝⁿ');
+    drawGrid(RIGHT_C, radiusPx, 'Output Space  ℝᵐ');
+
+    // Center subtle arrow between spaces
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(465, 280); ctx.lineTo(482, 280);
+    ctx.moveTo(638, 280); ctx.lineTo(655, 280);
+    ctx.stroke();
+    ctx.restore();
+
+    // ---------------- SCENE CHOREOGRAPHY ----------------
+    // Defaults
+    let xAlpha = 1;
+    let axGhostAlpha = 0;
+    let axFinalAlpha = 0;
+    let ellipseAlpha = 0;
+
+    let v1Alpha = 0, proj1Prog = 0, scale1Prog = 0, u1Alpha = 0, y1Grow = 0;
+    let v2Alpha = 0, proj2Prog = 0, scale2Prog = 0, u2Alpha = 0, y2Grow = 0;
+    let y2SlideProg = 0;
+    let bridge1Alpha = 0, bridge2Alpha = 0;
+    let comp2Vis = 1;
+
+    let subText = '';
+    let eqLit = [];
+
+    if (t < 4.5) {
+      // SCENE 1: The Transformation Ax
+      xAlpha = seg(t, 0.2, 0.9);
+      axFinalAlpha = seg(t, 0.9, 1.8);
+      ellipseAlpha = seg(t, 1.4, 2.4) * 0.45;
+      // Transition out Ax to reveal pieces
+      if (t > 3.2) {
+        axFinalAlpha *= (1 - seg(t, 3.2, 4.3));
+        axGhostAlpha = seg(t, 3.2, 4.3) * 0.25;
+      }
+      eqLit = ['t-ax'];
+      subText = t < 2.8
+        ? 'A matrix A maps input x to output Ax'
+        : 'How is Ax built from simple rank-1 steps?';
+    }
+    else if (t < 13.0) {
+      // SCENE 2: Component 1 (Project -> Scale -> Direct)
+      axGhostAlpha = 0.25;
+      ellipseAlpha = 0.25;
+      v1Alpha = seg(t, 4.5, 5.2);
+      proj1Prog = seg(t, 5.3, 6.8);
+      bridge1Alpha = seg(t, 6.4, 7.1);
+      scale1Prog = seg(t, 7.6, 9.2);
+      u1Alpha = seg(t, 9.3, 10.0);
+      y1Grow = seg(t, 10.1, 11.7);
+
+      if (t < 7.3) {
+        eqLit = ['t-v1'];
+        subText = '1. Project x onto input direction v₁';
+      } else if (t < 9.5) {
+        eqLit = ['t-s1', 't-v1'];
+        subText = '2. Scale that measurement by singular value σ₁';
+      } else {
+        eqLit = ['t-u1', 't-s1', 't-v1'];
+        subText = '3. Direct the contribution along output direction u₁';
+      }
+    }
+    else if (t < 19.5) {
+      // SCENE 3: Component 2
+      axGhostAlpha = 0.25;
+      ellipseAlpha = 0.25;
+      v1Alpha = 0.45; proj1Prog = 1; scale1Prog = 1; u1Alpha = 0.45; y1Grow = 1;
+      bridge1Alpha = 0.45;
+
+      v2Alpha = seg(t, 13.0, 13.7);
+      proj2Prog = seg(t, 13.8, 15.0);
+      bridge2Alpha = seg(t, 14.6, 15.2);
+      scale2Prog = seg(t, 15.5, 16.8);
+      u2Alpha = seg(t, 16.9, 17.5);
+      y2Grow = seg(t, 17.6, 18.8);
+
+      eqLit = ['t-plus', 't-u2', 't-s2', 't-v2'];
+      if (t < 15.4) subText = 'Component 2: project x onto orthogonal v₂';
+      else if (t < 17.2) subText = 'Scale by smaller singular value σ₂';
+      else subText = 'Direct along u₂ — a much smaller contribution';
+    }
+    else if (t < 25.0) {
+      // SCENE 4: Sum the Contributions
+      axGhostAlpha = 0.25;
+      ellipseAlpha = 0.35;
+      v1Alpha = 0.5; proj1Prog = 1; scale1Prog = 1; u1Alpha = 0.4; y1Grow = 1;
+      v2Alpha = 0.5; proj2Prog = 1; scale2Prog = 1; u2Alpha = 0.4; y2Grow = 1;
+      bridge1Alpha = 0.7; bridge2Alpha = 0.7;
+
+      y2SlideProg = seg(t, 19.8, 21.8);
+      axFinalAlpha = seg(t, 22.0, 23.4);
+
+      eqLit = ['t-ax', 't-eq', 't-u1', 't-s1', 't-v1', 't-plus', 't-u2', 't-s2', 't-v2'];
+      subText = t < 22.0
+        ? 'Add the rank-1 outputs tip-to-tail'
+        : 'Their sum reconstructs Ax exactly';
+    }
+    else if (t < 32.5) {
+      // SCENE 5: Sweep Unit Circle (Dominance of Component 1)
+      ellipseAlpha = 0.85;
+      v1Alpha = 0.55; proj1Prog = 1; scale1Prog = 1; u1Alpha = 0.45; y1Grow = 1;
+      v2Alpha = 0.45; proj2Prog = 1; scale2Prog = 1; u2Alpha = 0.35; y2Grow = 1;
+      y2SlideProg = 1;
+      axFinalAlpha = 1;
+      bridge1Alpha = 0.75; bridge2Alpha = 0.75;
+
+      eqLit = ['t-ax', 't-eq', 't-u1', 't-s1', 't-v1', 't-plus', 't-u2', 't-s2', 't-v2'];
+      subText = t < 29.0
+        ? 'As x rotates, σ₁u₁(v₁ᵀx) drives the major stretch'
+        : 'Largest singular values capture the dominant geometry';
+    }
+    else {
+      // SCENE 6: Interactive Mode
+      comp2Vis = interactiveRank === 2 ? 1 : 0;
+      ellipseAlpha = 0.65;
+      v1Alpha = 0.65; proj1Prog = 1; scale1Prog = 1; u1Alpha = 0.55; y1Grow = 1;
+      v2Alpha = 0.55 * comp2Vis; proj2Prog = 1; scale2Prog = 1; u2Alpha = 0.45 * comp2Vis; y2Grow = comp2Vis;
+      y2SlideProg = 1;
+      axFinalAlpha = 1;
+      bridge1Alpha = 0.85; bridge2Alpha = 0.85 * comp2Vis;
+
+      eqLit = interactiveRank === 2
+        ? ['t-ax', 't-eq', 't-u1', 't-s1', 't-v1', 't-plus', 't-u2', 't-s2', 't-v2']
+        : ['t-ax', 't-eq', 't-u1', 't-s1', 't-v1'];
+      subText = interactiveRank === 2
+        ? 'Interactive: drag the tip of x anywhere'
+        : 'Rank-1 approximation: σ₁u₁(v₁ᵀx) alone';
+    }
+
+    // Update DOM UI states
+    setEquationHighlight(eqLit);
+    subtitleEl.textContent = subText;
+    rankToggle.classList.toggle('visible', t >= 32.5);
+
+    // ---------------- RENDER LEFT SPACE (INPUT) ----------------
+    const L0 = LEFT_C;
+    const xTip = toScreen(L0, xVec);
+
+    // Unit basis vectors v1, v2
+    if (v1Alpha > 0) {
+      const v1Tip = toScreen(L0, v1);
+      // Extend faint axis line along v1
+      drawDashed(toScreen(L0, mul(v1, -2.6)), toScreen(L0, mul(v1, 2.6)), COL.v, v1Alpha * 0.25, [3, 4], 1);
+      drawArrow(L0, v1Tip, COL.v, 2.2, v1Alpha, false, 8);
+      drawMathLabel('v', '1', toScreen(L0, mul(v1, 1.24)), COL.v, v1Alpha, 15);
+    }
+    if (v2Alpha > 0) {
+      const v2Tip = toScreen(L0, v2);
+      drawDashed(toScreen(L0, mul(v2, -2.6)), toScreen(L0, mul(v2, 2.6)), COL.v, v2Alpha * 0.22, [3, 4], 1);
+      drawArrow(L0, v2Tip, COL.v, 2.0, v2Alpha, false, 8);
+      drawMathLabel('v', '2', toScreen(L0, mul(v2, 1.24)), COL.v, v2Alpha, 15);
+    }
+
+    // Projection 1 geometry
+    if (proj1Prog > 0) {
+      const p1Vec = mul(v1, svd.p1);
+      const p1Tip = toScreen(L0, p1Vec);
+      const dropTip = {
+        x: lerp(xTip.x, p1Tip.x, proj1Prog),
+        y: lerp(xTip.y, p1Tip.y, proj1Prog)
+      };
+      drawDashed(xTip, dropTip, 'rgba(248, 250, 252, 0.5)', 0.9, [4, 4], 1.4);
+      const segTip = {
+        x: lerp(L0.x, p1Tip.x, proj1Prog),
+        y: lerp(L0.y, p1Tip.y, proj1Prog)
+      };
+      drawLine(L0, segTip, COL.v, 4.5, 0.9, true);
+    }
+
+    // Projection 2 geometry
+    if (proj2Prog > 0 && comp2Vis > 0) {
+      const p2Vec = mul(v2, svd.p2);
+      const p2Tip = toScreen(L0, p2Vec);
+      const dropTip = {
+        x: lerp(xTip.x, p2Tip.x, proj2Prog),
+        y: lerp(xTip.y, p2Tip.y, proj2Prog)
+      };
+      drawDashed(xTip, dropTip, 'rgba(248, 250, 252, 0.45)', 0.85 * comp2Vis, [4, 4], 1.3);
+      const segTip = {
+        x: lerp(L0.x, p2Tip.x, proj2Prog),
+        y: lerp(L0.y, p2Tip.y, proj2Prog)
+      };
+      drawLine(L0, segTip, COL.v, 4.0, 0.8 * comp2Vis, true);
+    }
+
+    // Input vector x
+    drawArrow(L0, xTip, COL.x, 3.2, xAlpha, true, 11);
+    drawMathLabel('x', '', { x: xTip.x + 14, y: xTip.y - 12 }, COL.x, xAlpha, 17);
+
+    // Interactive drag handle ring
+    if (t >= 32.5) {
+      ctx.save();
+      ctx.strokeStyle = isDragging ? COL.s : 'rgba(248, 250, 252, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(xTip.x, xTip.y, isDragging ? 11 : 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ---------------- RENDER CENTER SCALING BRIDGE ----------------
+    drawBridgeRow(212, 'COMPONENT 1', svd.p1, sigma1, svd.s1, proj1Prog, scale1Prog, bridge1Alpha);
+    drawBridgeRow(348, 'COMPONENT 2', svd.p2, sigma2, svd.s2, proj2Prog, scale2Prog, bridge2Alpha);
+
+    // ---------------- RENDER RIGHT SPACE (OUTPUT) ----------------
+    const R0 = RIGHT_C;
+    drawTransformedEllipse(R0, ellipseAlpha);
+
+    // Ghost Ax reference
+    const axTip = toScreen(R0, svd.ax);
+    if (axGhostAlpha > 0) {
+      drawArrow(R0, axTip, COL.ax, 2.5, axGhostAlpha, false, 10);
+    }
+
+    // Output basis vectors u1, u2
+    if (u1Alpha > 0) {
+      drawDashed(toScreen(R0, mul(u1, -2.6)), toScreen(R0, mul(u1, 2.6)), COL.u, u1Alpha * 0.25, [3, 4], 1);
+      drawArrow(R0, toScreen(R0, u1), COL.u, 2.2, u1Alpha, false, 8);
+      drawMathLabel('u', '1', toScreen(R0, mul(u1, 1.24)), COL.u, u1Alpha, 15);
+    }
+    if (u2Alpha > 0) {
+      drawDashed(toScreen(R0, mul(u2, -2.6)), toScreen(R0, mul(u2, 2.6)), COL.u, u2Alpha * 0.22, [3, 4], 1);
+      drawArrow(R0, toScreen(R0, u2), COL.u, 2.0, u2Alpha, false, 8);
+      drawMathLabel('u', '2', toScreen(R0, mul(u2, 1.24)), COL.u, u2Alpha, 15);
+    }
+
+    // Component 1 vector y1
+    const y1Tip = toScreen(R0, svd.y1);
+    if (y1Grow > 0) {
+      const curY1 = { x: lerp(R0.x, y1Tip.x, y1Grow), y: lerp(R0.y, y1Tip.y, y1Grow) };
+      drawArrow(R0, curY1, COL.u, 3.0, 0.95, true, 10);
+      if (y1Grow > 0.7) {
+        drawMathLabel('y', '1', { x: curY1.x - 18, y: curY1.y - 6 }, COL.u, (y1Grow - 0.7) / 0.3, 15);
+      }
+    }
+
+    // Component 2 vector y2 (slides tip-to-tail onto y1)
+    if (y2Grow > 0 && comp2Vis > 0) {
+      const baseMath = mul(svd.y1, y2SlideProg);
+      const tipMath = add(baseMath, mul(svd.y2, y2Grow));
+      const pBase = toScreen(R0, baseMath);
+      const pTip  = toScreen(R0, tipMath);
+      drawArrow(pBase, pTip, '#fda4af', 2.6, 0.95 * comp2Vis, true, 9);
+      if (y2Grow > 0.75) {
+        drawMathLabel('y', '2', { x: pTip.x + 15, y: pTip.y + 10 }, '#fda4af', ((y2Grow - 0.75) / 0.25) * comp2Vis, 14);
+      }
+    }
+
+    // Final Output vector Ax (or Rank-1 approx)
+    if (axFinalAlpha > 0) {
+      const targetVec = (t >= 32.5 && interactiveRank === 1) ? svd.y1 : svd.ax;
+      const targetPt = toScreen(R0, targetVec);
+      drawArrow(R0, targetPt, COL.ax, 3.3, axFinalAlpha, true, 11);
+      const lbl = (t >= 32.5 && interactiveRank === 1) ? 'A₁x' : 'Ax';
+      drawMathLabel(lbl, '', { x: targetPt.x + 18, y: targetPt.y - 12 }, COL.ax, axFinalAlpha, 17);
+    }
+
+    ctx.restore();
+
+    // Update progress bar, time readout, and active scene pill
+    progressFill.style.width = `${(t / DURATION) * 100}%`;
+    timeLabel.textContent = `${fmtTime(t)} / ${fmtTime(DURATION)}`;
+
+    const pills = scenePillsEl.querySelectorAll('.scene-pill');
+    let activeIdx = 0;
+    SCENES.forEach((sc, i) => { if (t >= sc.t - 0.05) activeIdx = i; });
+    pills.forEach((p, i) => p.classList.toggle('active', i === activeIdx));
+  }
+
+  function fmtTime(sec) {
+    const s = Math.floor(sec);
+    return `0:${s < 10 ? '0' : ''}${s}`;
+  }
+
+  function updatePlayBtn() {
+    playBtn.textContent = playing ? 'Pause' : (currentTime >= DURATION ? 'Replay' : 'Play');
+  }
+
+  // Animation loop
+  function tick(ts) {
+    if (lastTimestamp === null) lastTimestamp = ts;
+    const dt = Math.min(0.05, (ts - lastTimestamp) / 1000);
+    lastTimestamp = ts;
+
+    if (playing) {
+      currentTime += dt;
+      if (currentTime >= DURATION) {
+        currentTime = DURATION;
+        playing = false;
+        updatePlayBtn();
+      }
+    }
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  // Controls interactions
+  playBtn.addEventListener('click', () => {
+    if (currentTime >= DURATION) {
+      currentTime = 0;
+      playing = true;
+    } else {
+      playing = !playing;
+    }
+    updatePlayBtn();
+  });
+
+  restartBtn.addEventListener('click', () => {
+    currentTime = 0;
+    playing = true;
+    activeX = { ...defaultX };
+    updatePlayBtn();
+  });
+
+  // Scrubber seek
+  let scrubbing = false;
+  function seekFromEvent(e) {
+    const rect = scrubber.getBoundingClientRect();
+    const frac = clamp01((e.clientX - rect.left) / rect.width);
+    currentTime = frac * DURATION;
+    if (currentTime >= DURATION) {
+      playing = false;
+      updatePlayBtn();
+    }
+    render();
+  }
+  scrubber.addEventListener('pointerdown', e => { scrubbing = true; seekFromEvent(e); });
+  window.addEventListener('pointermove', e => { if (scrubbing) seekFromEvent(e); });
+  window.addEventListener('pointerup', () => { scrubbing = false; });
+
+  // Interactive drag of vector x
+  function pointerToLogical(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * W,
+      y: ((e.clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    const pt = pointerToLogical(e);
+    const curXTip = toScreen(LEFT_C, currentTime >= 32.5 ? activeX : defaultX);
+    const distToOrigin = Math.hypot(pt.x - LEFT_C.x, pt.y - LEFT_C.y);
+    if (Math.hypot(pt.x - curXTip.x, pt.y - curXTip.y) < 34 || (currentTime >= 32.5 && distToOrigin < 200)) {
+      isDragging = true;
+      currentTime = DURATION;
+      playing = false;
+      updatePlayBtn();
+      updateXFromLogical(pt);
+    }
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (!isDragging) return;
+    updateXFromLogical(pointerToLogical(e));
+  });
+
+  window.addEventListener('pointerup', () => { isDragging = false; });
+
+  function updateXFromLogical(pt) {
+    let mx = (pt.x - LEFT_C.x) / SCALE;
+    let my = -(pt.y - LEFT_C.y) / SCALE;
+    const len = Math.hypot(mx, my);
+    if (len > 2.2) { mx *= 2.2 / len; my *= 2.2 / len; }
+    if (len < 0.15) { mx = 0.15; my = 0; }
+    activeX = { x: mx, y: my };
+    render();
+  }
+
+  btnRank1.addEventListener('click', () => {
+    interactiveRank = 1;
+    btnRank1.classList.add('active');
+    btnRank2.classList.remove('active');
+    render();
+  });
+
+  btnRank2.addEventListener('click', () => {
+    interactiveRank = 2;
+    btnRank2.classList.add('active');
+    btnRank1.classList.remove('active');
+    render();
+  });
+
+  // Start movie
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
